@@ -1,0 +1,53 @@
+name: Wristcards device test APK
+
+on:
+  push:
+    branches: ['ci/native-title-bar-apk']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platforms;android-37.1 build-tools;37.0.0'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Give the device test APK a separate package
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path('app/build.gradle.kts')
+          source = path.read_text(encoding='utf-8')
+          marker = '        debug {\n'
+          if source.count(marker) != 1:
+              raise SystemExit('Expected one debug build type')
+          path.write_text(source.replace(marker, marker + '            applicationIdSuffix = ".citest"\n', 1), encoding='utf-8')
+          PY
+      - name: Run unit tests and build the debug APK
+        run: ./gradlew --console=plain testDebugUnitTest assembleDebug
+      - name: Verify and prepare the side-by-side APK
+        run: |
+          mkdir ci-apk
+          cp app/build/outputs/apk/debug/app-debug.apk ci-apk/wristcards-citest.apk
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging ci-apk/wristcards-citest.apk > ci-apk/badging.txt
+          grep -F "package: name='de.mcdax.wristcards.citest'" ci-apk/badging.txt
+          (cd ci-apk && sha256sum wristcards-citest.apk > wristcards-citest.apk.sha256)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wristcards-device-test-apk
+          path: ci-apk/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
