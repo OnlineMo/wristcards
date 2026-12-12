@@ -46,6 +46,8 @@ data class AppSettings(
     val keepScreenOn: Boolean = true,
     // Follow the watch's auto-rotate; off = the app stays in the watch's normal orientation
     val autoRotate: Boolean = false,
+    // Android watches without Wear OS: hide the system status bar (swipe from the top shows it briefly)
+    val hideStatusBar: Boolean = false,
     // Sync; both triggers off = manual only (tap/pull down)
     val syncOnOpen: Boolean = true,
     val syncOnDeckExit: Boolean = true,
@@ -116,6 +118,7 @@ class SettingsStore private constructor(context: Context) {
             .putBoolean("showLegend", s.showLegend)
             .putBoolean("keepScreenOn", s.keepScreenOn)
             .putBoolean("autoRotate", s.autoRotate)
+            .putBoolean("hideStatusBar", s.hideStatusBar)
             .putBoolean("syncOnOpen", s.syncOnOpen)
             .putBoolean("syncOnDeckExit", s.syncOnDeckExit)
             .putBoolean("cellularSync", s.cellularSync)
@@ -167,6 +170,7 @@ private fun read(p: SharedPreferences): AppSettings {
         showLegend = p.getBoolean("showLegend", d.showLegend),
         keepScreenOn = p.getBoolean("keepScreenOn", d.keepScreenOn),
         autoRotate = p.getBoolean("autoRotate", d.autoRotate),
+        hideStatusBar = p.getBoolean("hideStatusBar", d.hideStatusBar),
         syncOnOpen = p.getBoolean("syncOnOpen", d.syncOnOpen),
         syncOnDeckExit = p.getBoolean("syncOnDeckExit", d.syncOnDeckExit),
         // The earlier switch "wifiOnly" has nothing to migrate: LTE is now off by default.

@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.wear.compose.material3.Text
 import kotlinx.coroutines.Dispatchers
@@ -75,6 +78,10 @@ class MainActivity : ComponentActivity() {
                 requestedOrientation = if (rotate) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED else ActivityInfo.SCREEN_ORIENTATION_NOSENSOR
             }
         }
+        // Status bar of Android watches without Wear OS: hidden on request, a swipe from the top shows it briefly.
+        lifecycleScope.launch {
+            SettingsStore.get(applicationContext).flow.map { it.hideStatusBar }.distinctUntilChanged().collect { applyStatusBar(it) }
+        }
         setContent {
             AnkiTheme(themeVariants[variant]) {
                 // From Android 15 the window also covers the area behind the status and navigation bar. Wear OS has
@@ -86,6 +93,18 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+    private fun applyStatusBar(hide: Boolean) {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (hide) controller.hide(WindowInsetsCompat.Type.statusBars()) else controller.show(WindowInsetsCompat.Type.statusBars())
+    }
+
+    // Some systems show hidden bars again after a dialog or the notification shade; hide them again.
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && SettingsStore.get(applicationContext).flow.value.hideStatusBar) applyStatusBar(true)
+    }
+
     override fun onResume() {
         super.onResume()
         if (BuildConfig.DEBUG) android.util.Log.d("AnkiResume", "resume")
