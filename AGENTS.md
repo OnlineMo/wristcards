@@ -30,9 +30,9 @@ Every change that alters behaviour or appearance comes with a test that would fa
 
 The emulator tests and screenshots run on GitHub only. Do not try to run `ci/*.py` locally.
 
-- Every push to a pull request runs unit tests, lint and emulator tests (Wear OS 7 and 5) and sets the commit
-  status `tests` on the latest commit; a push that only changes docs gets the status right away. Merging requires
-  it. A comment `/test` runs the tests again.
+- Every push to a pull request runs unit tests, lint and emulator tests (Wear OS 7, 5, 4, 3 and Android 11 without
+  Wear OS) and sets the commit status `tests` on the latest commit; a push that only changes docs gets the status
+  right away. Merging requires it. A comment `/test` runs the tests again.
 - A comment `/screens` produces before/after collages on three round watch sizes, a square Wear OS watch and an
   upright Android watch without Wear OS.
 - After your last push, wait for `tests` and report the result. If anything visible changed and you are allowed to

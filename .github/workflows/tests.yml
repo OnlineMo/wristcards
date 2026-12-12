@@ -8,7 +8,8 @@ name: Tests
 # End-to-end tests: boots a Wear OS emulator, installs the debug build with the demo collection and drives the app
 # from outside via adb: gesture test (25 cases; the full grid is the JVM GesturesTest) and flow test
 # (sync with a real Anki sync server, rendering, rating, undo, conflict).
-# Runs on Wear OS 7 (like the target watch) and Wear OS 5 (older generation still in wide use).
+# Runs on Wear OS 7 (like the target watch), Wear OS 5 (older generation still in wide use), Wear OS 4 and 3
+# (oldest supported, Android 11 = minSdk 30) and on Android 11 without Wear OS (watches with plain Android).
 # Round display test (Wear OS 7): scrolls every list on three watch sizes and fails if any content lies outside
 # the round display (Play's Wear quality review rejects that).
 # The combined result is posted as commit status "tests" on the tested commit, which branch protection
@@ -190,15 +191,30 @@ jobs:
           - name: wear-os-5
             api: "34"
             tag: android-wear
+          - name: wear-os-4
+            api: "33"
+            tag: android-wear
+          # Wear OS 3 (Android 11, minSdk) exists only as a 32-bit image. Its `input` command is slow, so the
+          # gesture test writes touch events straight to the touchscreen there (see ci/swipe_test.py).
+          - name: wear-os-3
+            api: "30"
+            tag: android-wear
+            arch: x86
+          # Android 11 without Wear OS, like the OPPO watch from #39/#41: a plain image on the same square
+          # 454 x 454 display at 320 dpi (the Wear profile also leaves out the navigation bar, as on that watch).
+          # It has a status bar and a lock screen; back is only the back key.
+          - name: android-11-watch
+            api: "30"
+            tag: default
           # Round display test (ci/round_test.py): every list scrolled through on three watch sizes, nothing
-          # may lie outside the round display. Own runner, so it runs in parallel to the other two.
+          # may lie outside the round display. Own runner, so it runs in parallel to the others.
           - name: round-display
             api: "37.0"
             tag: android-wear-signed
             round: true
     name: ${{ matrix.name }}
     env:
-      SYSTEM_IMAGE: system-images;android-${{ matrix.api }};${{ matrix.tag }};x86_64
+      SYSTEM_IMAGE: system-images;android-${{ matrix.api }};${{ matrix.tag }};${{ matrix.arch || 'x86_64' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -230,7 +246,7 @@ jobs:
         run: |
           yes | sdkmanager --install "cmdline-tools;22.0" > /dev/null
           yes | "$ANDROID_HOME/cmdline-tools/22.0/bin/sdkmanager" --install emulator "$SYSTEM_IMAGE" > /dev/null
-          ls "$ANDROID_HOME/system-images/android-${{ matrix.api }}/${{ matrix.tag }}/x86_64"
+          ls "$ANDROID_HOME/system-images/android-${{ matrix.api }}/${{ matrix.tag }}/${{ matrix.arch || 'x86_64' }}"
           echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
       # Cold boot only once: later runs resume from the cached quick-boot snapshot.
       - name: AVD cache
@@ -287,6 +303,8 @@ jobs:
             adb shell date "@$(date +%s)"
           fi
           echo "runner $(date -u +%FT%TZ) emulator $(adb shell date -u +%FT%TZ)"
+          # Plain Android images boot to a lock screen (Wear OS images have none); the screen then stays on.
+          adb shell wm dismiss-keyguard
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
@@ -297,7 +315,10 @@ jobs:
           adb shell mkdir -p /data/local/tmp/ci
           adb push /tmp/demo/collection.anki2 /data/local/tmp/ci/collection.anki2
           adb shell chmod -R 755 /data/local/tmp/ci
-          adb shell cmd locale set-app-locales de.mcdax.wristcards --locales en-US
+          # Per-app languages exist from Android 13 on; older emulator images run in English anyway.
+          if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 33 ]; then
+            adb shell cmd locale set-app-locales de.mcdax.wristcards --locales en-US
+          fi
       - name: Gesture test
         if: ${{ !matrix.round }}
         shell: bash
