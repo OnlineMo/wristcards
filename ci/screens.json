@@ -509,6 +509,24 @@
       "group": "cards",
       "deck": "Flags",
       "steps": []
+    },
+    {
+      "name": "colors question",
+      "group": "cards",
+      "deck": "Colors",
+      "steps": []
+    },
+    {
+      "name": "colors answer",
+      "group": "cards",
+      "deck": "Colors",
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ]
+      ]
     }
   ]
 }

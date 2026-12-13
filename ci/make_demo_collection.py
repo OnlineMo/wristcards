@@ -29,6 +29,16 @@ fr = deck("Languages::French")
 for q, a in [("the cat", "le chat"), ("good morning", "bonjour"), ("the book", "le livre")]:
     add(basic, fr, [q, f"<b>{a}</b>"])
 
+# Colors from inline styles in the formats Anki's editor writes: rgb(), 3-digit hex, no space after ';'.
+colors = deck("Colors")
+add(basic, colors, [
+    '<div style="font-size:22px">Color <span style="color: rgb(0, 85, 255)">blue</span></div>'
+    '<div style="font-size:16px;color:#666">Subtitle</div>'
+    '<div style="color:#b00">Warning</div>',
+    '<div style="color:#1a6">Green answer</div>'
+    '<div style="background-color:#ffcc00;color:#000">Highlighted</div>',
+])
+
 geo = deck("Geography::Capitals")
 for c, cap in [("Portugal", "Lisbon"), ("Canada", "Ottawa"), ("Australia", "Canberra"), ("Kenya", "Nairobi"),
                ("Japan", "Tokyo"), ("Chile", "Santiago"), ("Norway", "Oslo"), ("Vietnam", "Hanoi")]:

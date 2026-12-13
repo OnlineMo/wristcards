@@ -1,0 +1,258 @@
+package de.mcdax.wristcards
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CardCssTest {
+    private val black = 0xFF000000L
+    private val white = 0xFFFFFFFFL
+    private val yellow = 0xFFFFFF00L
+    private val themeText = 0xFFE6E6E6L
+
+    @Test fun `short hex colors are expanded`() {
+        assertEquals(0xFFFF0000L, parseCssColor("#f00"))
+        assertEquals(0xFF11AA66L, parseCssColor("#1a6"))
+        assertEquals(0x88FF0000L, parseCssColor("#f008"))
+    }
+
+    @Test fun `hex colors with alpha`() {
+        assertEquals(0xFFFF0000L, parseCssColor("#ff0000"))
+        assertEquals(0x80FF0000L, parseCssColor("#ff000080"))
+    }
+
+    @Test fun `rgb and rgba, commas or spaces`() {
+        assertEquals(0xFF0055FFL, parseCssColor("rgb(0, 85, 255)"))
+        assertEquals(0xFF0055FFL, parseCssColor("rgb(0 85 255)"))
+        assertEquals(0xFF0055FFL, parseCssColor("rgb(0 85 255 / 100%)"))
+        assertEquals(0x800055FFL, parseCssColor("rgba(0, 85, 255, 0.5)"))
+        assertEquals(0x800055FFL, parseCssColor("rgb(0 85 255 / 50%)"))
+        assertEquals(0xFFFF0000L, parseCssColor("rgb(100%, 0%, 0%)"))
+    }
+
+    @Test fun `hsl and named colors`() {
+        assertEquals(0xFFFF0000L, parseCssColor("hsl(0, 100%, 50%)"))
+        assertEquals(0xFF0080FFL, parseCssColor("hsl(210, 100%, 50%)"))
+        assertEquals(0x80FF0000L, parseCssColor("hsla(0, 100%, 50%, 0.5)"))
+        assertEquals(0xFFFFA500L, parseCssColor("orange"))
+        assertEquals(0xFF663399L, parseCssColor("rebeccapurple"))
+        assertEquals(0x00000000L, parseCssColor("transparent"))
+    }
+
+    @Test fun `unknown colors are ignored`() {
+        assertNull(parseCssColor(""))
+        assertNull(parseCssColor("var(--accent)"))
+        assertNull(parseCssColor("rgb(1, 2)"))
+        assertNull(parseCssColor("#12345"))
+    }
+
+    @Test fun `readable colors stay`() {
+        assertEquals(0xFF999999L, adaptForeground(0xFF999999L, black))
+        assertEquals(0xFFFF0000L, adaptForeground(0xFFFF0000L, black))
+        assertEquals(0xFF000000L, adaptForeground(0xFF000000L, yellow))
+    }
+
+    @Test fun `black body text becomes the theme text color`() {
+        assertNull(adaptForeground(0xFF000000L, black))
+        assertNull(adaptForeground(0xFF222222L, black))
+    }
+
+    @Test fun `muted grey is lifted but stays dimmer than light grey`() {
+        val grey = adaptForeground(0xFF666666L, black)
+        assertNotNull(grey)
+        assertTrue(contrastRatio(grey!!, black) >= 4.5f)
+        assertTrue(colorLuminance(grey) < colorLuminance(0xFF999999L))
+        assertTrue(colorLuminance(grey) < colorLuminance(themeText))
+        assertNotEquals(themeText, grey)
+    }
+
+    @Test fun `dark saturated colors keep their hue`() {
+        val blue = adaptForeground(0xFF0000FFL, black)!!
+        assertTrue(contrastRatio(blue, black) >= 4.5f)
+        assertEquals(240f, hueOf(blue)!!, 3f)
+
+        val red = adaptForeground(0xFFCC0000L, black)!!
+        assertTrue(contrastRatio(red, black) >= 4.5f)
+        assertEquals(0f, hueOf(red)!!, 3f)
+
+        val green = adaptForeground(0xFF008000L, black)!!
+        assertTrue(contrastRatio(green, black) >= 4.5f)
+        assertEquals(120f, hueOf(green)!!, 3f)
+    }
+
+    @Test fun `light grey on a light background is darkened`() {
+        val grey = adaptForeground(0xFF999999L, white)!!
+        assertTrue(contrastRatio(grey, white) >= 4.5f)
+        assertTrue(colorLuminance(grey) < colorLuminance(0xFF999999L))
+    }
+
+    @Test fun `font sizes are relative to twenty pixels and clamped`() {
+        assertEquals(1.2f, parseFontSize("24px")!!, 0.001f)
+        assertEquals(0.8f, parseFontSize("16px")!!, 0.001f)
+        assertEquals(0.75f, parseFontSize("15px")!!, 0.001f)
+        assertEquals(1.2f, parseFontSize("1.2em")!!, 0.001f)
+        assertEquals(1.2f, parseFontSize("120%")!!, 0.001f)
+        assertEquals(0.75f, parseFontSize("8px")!!, 0.001f)
+        assertEquals(1.4f, parseFontSize("40px")!!, 0.001f)
+        assertNull(parseFontSize("large"))
+    }
+
+    @Test fun `inline style on a div without a space after the semicolon`() {
+        val page = prepareStyledPage("""<div style="font-size:16px;color:#666">Subtitle</div>""")
+        val style = page.spans.values.single()
+        assertEquals(0.8f, style.sizeEm!!, 0.001f)
+        assertTrue(contrastRatio(style.color!!, black) >= 4.5f)
+        assertEquals("Subtitle", textOf(page))
+    }
+
+    @Test fun `rgb color on a span`() {
+        val page = prepareStyledPage("""<span style="color: rgb(0, 85, 255)">blue</span>""")
+        val color = page.spans.values.single().color!!
+        assertTrue(contrastRatio(color, black) >= 4.5f)
+        assertTrue(((color shr 16) and 0xFF) < (color and 0xFF))
+    }
+
+    @Test fun `class rules and night mode`() {
+        val css = """
+            .word { color: #0000ff; }
+            .nightMode .word { color: #00ff00; }
+        """
+        val page = prepareStyledPage("""<div class="word">text</div>""", css)
+        val color = page.spans.values.single().color!!
+        assertTrue(((color shr 8) and 0xFF) > ((color shr 16) and 0xFF))
+        assertTrue(((color shr 8) and 0xFF) > (color and 0xFF))
+    }
+
+    @Test fun `id beats class, important beats id, inline beats normal id`() {
+        val byId = prepareStyledPage(
+            """<div id="y" class="x">t</div>""",
+            "#y { color: #0000ff } .x { color: #00ff00 }",
+        ).spans.values.single().color!!
+        assertTrue((byId and 0xFF) > ((byId shr 8) and 0xFF))
+
+        val byImportant = prepareStyledPage(
+            """<div id="y" class="x">t</div>""",
+            "#y { color: #0000ff } .x { color: #00ff00 !important }",
+        ).spans.values.single().color!!
+        assertTrue(((byImportant shr 8) and 0xFF) > (byImportant and 0xFF))
+
+        val byInline = prepareStyledPage(
+            """<div id="y" style="color:#00ff00">t</div>""",
+            "#y { color: #0000ff }",
+        ).spans.values.single().color!!
+        assertTrue(((byInline shr 8) and 0xFF) > (byInline and 0xFF))
+    }
+
+    @Test fun `descendant and child selectors`() {
+        val descendant = prepareStyledPage(
+            """<div class="outer"><p><span>x</span></p></div>""",
+            ".outer span { color: #00ff00 }",
+        )
+        assertTrue(descendant.spans.isNotEmpty())
+
+        val child = prepareStyledPage(
+            """<div class="outer"><p><span>x</span></p></div>""",
+            ".outer > span { color: #00ff00 }",
+        )
+        assertTrue(child.spans.isEmpty())
+    }
+
+    @Test fun `dark media query applies, light does not`() {
+        val dark = prepareStyledPage(
+            """<span class="x">t</span>""",
+            "@media (prefers-color-scheme: dark) { .x { color: #00ff00 } }",
+        )
+        assertTrue(dark.spans.isNotEmpty())
+
+        val light = prepareStyledPage(
+            """<span class="x">t</span>""",
+            "@media (prefers-color-scheme: light) { .x { color: #00ff00 } }",
+        )
+        assertTrue(light.spans.isEmpty())
+    }
+
+    @Test fun `style blocks are used and removed`() {
+        val html = """<style>.x { color: #00ff00 }</style><span class="x">t</span>"""
+        assertEquals(".x { color: #00ff00 }", extractStyleBlocks(html).trim())
+        val page = prepareStyledPage(html)
+        assertTrue(page.spans.isNotEmpty())
+        assertEquals("""<span class="x">t</span>""", visible(page))
+    }
+
+    @Test fun `inline background on a span is kept, on a div ignored`() {
+        val span = prepareStyledPage("""<span style="background-color:#ffff00;color:#000">x</span>""")
+            .spans.values.single()
+        assertEquals(yellow, span.background)
+        assertEquals(black, span.color)
+
+        val div = prepareStyledPage("""<div style="background-color:#ffff00">x</div>""")
+        assertTrue(div.spans.isEmpty())
+    }
+
+    @Test fun `default Anki CSS keeps the black background`() {
+        val css = ".card { font-family: arial; font-size: 20px; text-align: center; color: black; background-color: white; }"
+        val page = prepareStyledPage("""<div>text</div>""", css)
+        assertTrue(page.spans.isEmpty())
+        assertEquals("text", textOf(page))
+    }
+
+    @Test fun `nested colors give one style per element`() {
+        val page = prepareStyledPage(
+            """<div style="color:#00ff00">a<span style="color:#0000ff">b</span></div>""",
+        )
+        assertEquals(2, page.spans.size)
+    }
+
+    @Test fun `weight, italics and decorations`() {
+        val style = prepareStyledPage(
+            """<span style="font-weight:700;font-style:italic;text-decoration:underline line-through">x</span>""",
+        ).spans.values.single()
+        assertEquals(true, style.bold)
+        assertEquals(true, style.italic)
+        assertEquals(true, style.underline)
+        assertEquals(true, style.strike)
+    }
+
+    @Test fun `text decoration none removes a decoration`() {
+        val style = prepareStyledPage("""<span style="text-decoration:none">x</span>""")
+            .spans.values.single()
+        assertEquals(false, style.underline)
+        assertEquals(false, style.strike)
+    }
+
+    @Test fun `universal selector and unsupported selectors`() {
+        val universal = prepareStyledPage("""<span>x</span>""", "* { color: #00ff00 }")
+        assertTrue(universal.spans.isNotEmpty())
+        val hover = prepareStyledPage("""<span class="x">x</span>""", ".x:hover { color: #00ff00 }")
+        assertTrue(hover.spans.isEmpty())
+    }
+
+    // --- Helpers ---
+
+    private fun visible(page: StyledPage): String {
+        val startEnd = STYLE_START_BASE + STYLE_MARKER_COUNT - 1
+        val endEnd = STYLE_END_BASE + STYLE_MARKER_COUNT - 1
+        return page.html.filterNot { it in STYLE_START_BASE..startEnd || it in STYLE_END_BASE..endEnd }
+    }
+
+    private fun textOf(page: StyledPage): String =
+        visible(page).replace(Regex("<[^>]+>"), "").trim()
+
+    private fun hueOf(color: Long): Float? {
+        val r = ((color shr 16) and 0xFF) / 255f
+        val g = ((color shr 8) and 0xFF) / 255f
+        val b = (color and 0xFF) / 255f
+        val max = maxOf(r, g, b)
+        val min = minOf(r, g, b)
+        if (max == min) return null
+        val delta = max - min
+        return when (max) {
+            r -> 60f * (((g - b) / delta + 6f) % 6f)
+            g -> 60f * ((b - r) / delta + 2f)
+            else -> 60f * ((r - g) / delta + 4f)
+        }
+    }
+}

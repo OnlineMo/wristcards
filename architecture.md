@@ -11,6 +11,7 @@ sync server. No WebView: cards are translated from the rendered HTML into custom
 | Data | `AnkiRepository.kt` | The only access to the core. All core calls are serialized via `lock` on `Dispatchers.IO`. Renders cards (with a small cache), rating, undo, sync, sign-in, deck list as `StateFlow`. |
 | | `SyncController.kt` | Starts syncs in the process scope (they survive an activity rebuild), holds `SyncState`. |
 | | `CardText.kt` | HTML of a card page → `CardSide` made of `Block`s (text, image, IO image, audio). Pure functions. |
+| | `CardCss.kt` | Text colors, sizes and decorations from inline styles and the note type's CSS, readable on the dark display. Pure functions, covered by the JVM tests. |
 | | `Media.kt` | `CardImages` (decoding, masks, native IO, LRU cache), `CardAudio` (playback, headphone rules). |
 | | `Settings.kt`, `Login.kt` | Watch settings (`SettingsStore`, `StateFlow`), host key in the Keystore. |
 | State | `ReviewSession.kt` | Study flow of a deck without UI: card, revealed, rate, undo, errors. |
