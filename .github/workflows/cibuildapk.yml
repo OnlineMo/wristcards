@@ -40,8 +40,8 @@ jobs:
               raise SystemExit('Expected one debug build type')
           path.write_text(source.replace(marker, marker + '            applicationIdSuffix = ".citest"\n', 1), encoding='utf-8')
           PY
-      - name: Run unit tests and build the debug APK
-        run: ./gradlew --console=plain testDebugUnitTest assembleDebug
+      - name: Run lint, unit tests and build the debug APK
+        run: ./gradlew --console=plain lintDebug testDebugUnitTest assembleDebug
       - name: Prepare the APK
         run: |
           mkdir ci-apk
