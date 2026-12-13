@@ -403,9 +403,9 @@ class AnkiRepository private constructor(private val context: Context) {
         // Resolve audio files right here (IO), not later in the UI.
         fun CardSide.withFiles() = copy(audioFiles = audio.map { name -> name?.let(::mediaFile) })
         // Style blocks before <hr id=answer> belong to the whole card; answerPart would drop them.
-        val css = rendered.css + "\n" + extractStyleBlocks(a.text)
-        val sides = parseSide(q.text, css, files(q.avTagsList), isAnswer = false).withFiles() to
-            parseSide(answerPart(a.text), css, files(a.avTagsList), isAnswer = true).withFiles()
+        val answerCss = rendered.css + "\n" + extractStyleBlocks(a.text)
+        val sides = parseSide(q.text, rendered.css, files(q.avTagsList), isAnswer = false).withFiles() to
+            parseSide(answerPart(a.text), answerCss, files(a.avTagsList), isAnswer = true).withFiles()
         renderedCards[id] = sides
         while (renderedCards.size > 8) renderedCards.remove(renderedCards.keys.first())
         return sides
