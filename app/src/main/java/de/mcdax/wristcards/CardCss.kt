@@ -30,6 +30,20 @@ internal data class CssTextStyle(
 /** [html] carries the marker characters, [spans] maps a marker id to its style. */
 internal data class StyledPage(val html: String, val spans: Map<Int, CssTextStyle>)
 
+/** A style range in final text coordinates; [priority] orders ranges that cover the same text. */
+internal data class StyledApplication<T>(val range: IntRange, val value: T, val priority: Int)
+
+/**
+ * Outer ranges first, so a nested element overrides the colors, sizes and decorations it inherits.
+ * For the same range, lower priorities come first: spans from `Html.fromHtml` (-1), then element styles.
+ */
+internal fun <T> orderStyleApplications(applications: List<StyledApplication<T>>): List<StyledApplication<T>> =
+    applications.sortedWith(
+        compareBy<StyledApplication<T>> { it.range.first }
+            .thenByDescending { it.range.last }
+            .thenBy { it.priority },
+    )
+
 // Marker characters in the prepared HTML; CardText.toAnnotated removes them and applies the styles.
 // E000/E001 are the cloze gaps and E010/E011 the block placeholders, so start at E100.
 internal const val STYLE_START_BASE = '\uE100'

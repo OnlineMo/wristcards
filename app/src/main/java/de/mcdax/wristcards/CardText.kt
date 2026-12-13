@@ -313,6 +313,7 @@ private fun toAnnotated(html: String, spans: Map<Int, CssTextStyle>): AnnotatedS
         val z = (e - lead).coerceAtMost(trail - lead)
         return if (a < z) a until z else null
     }
+    val applications = mutableListOf<StyledApplication<SpanStyle>>()
     for (span in spanned.getSpans(0, spanned.length, Any::class.java)) {
         val style = when {
             span is StyleSpan && span.style == Typeface.BOLD -> SpanStyle(fontWeight = FontWeight.SemiBold)
@@ -333,13 +334,18 @@ private fun toAnnotated(html: String, spans: Map<Int, CssTextStyle>): AnnotatedS
             else -> null
         } ?: continue
         val r = range(map[spanned.getSpanStart(span)], map[spanned.getSpanEnd(span)]) ?: continue
-        b.addStyle(style, r.first, r.last + 1)
+        applications += StyledApplication(r, style, priority = -1)
     }
     // After the spans of Html.fromHtml: these carry the adapted colors and CSS decorations.
     for ((id, styled) in styledRanges) {
         val style = spans[id]?.toSpanStyle() ?: continue
         val r = range(styled.first, styled.last + 1) ?: continue
-        b.addStyle(style, r.first, r.last + 1)
+        applications += StyledApplication(r, style, priority = id)
+    }
+    // Outer ranges first, so a nested element overrides what it inherits from its parents.
+    for (application in orderStyleApplications(applications)) {
+        val r = application.range
+        b.addStyle(application.value, r.first, r.last + 1)
     }
     for (c in clozes) {
         val r = range(c.first, c.last + 1) ?: continue

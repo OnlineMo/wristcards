@@ -89,6 +89,15 @@ class CardCssTest {
         assertTrue(colorLuminance(grey) < colorLuminance(0xFF999999L))
     }
 
+    @Test fun `style ranges are applied outer before inner`() {
+        val outer = StyledApplication(0 until 10, "outer", 0)
+        val longer = StyledApplication(2 until 9, "longer", 5)
+        val htmlSpan = StyledApplication(2 until 8, "html", -1)
+        val inner = StyledApplication(2 until 8, "inner", 1)
+        val ordered = orderStyleApplications(listOf(inner, longer, outer, htmlSpan))
+        assertEquals(listOf("outer", "longer", "html", "inner"), ordered.map { it.value })
+    }
+
     @Test fun `font sizes are relative to twenty pixels and clamped`() {
         assertEquals(1.2f, parseFontSize("24px")!!, 0.001f)
         assertEquals(0.8f, parseFontSize("16px")!!, 0.001f)
