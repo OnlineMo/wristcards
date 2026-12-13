@@ -599,7 +599,7 @@ private fun parseCompound(text: String): CssCompound? {
     while (index < text.length) {
         val prefix = text[index]
         if (prefix != '.' && prefix != '#') return null
-        val end = text.indexOfFirst(index + 1) { it == '.' || it == '#' }.let { if (it < 0) text.length else it }
+        val end = (index + 1 until text.length).firstOrNull { text[it] == '.' || text[it] == '#' } ?: text.length
         val name = text.substring(index + 1, end)
         if (name.isEmpty()) return null
         if (prefix == '#') id = name else classes += name
