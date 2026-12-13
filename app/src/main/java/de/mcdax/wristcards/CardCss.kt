@@ -36,11 +36,7 @@ internal const val STYLE_START_BASE = '\uE100'
 internal const val STYLE_END_BASE = '\uE200'
 internal const val STYLE_MARKER_COUNT = 256
 
-/** Text color of the dark watch themes (Theme.kt). */
-internal const val DEFAULT_TEXT_COLOR = 0xFFE6E6E6L
-
 private const val BLACK = 0xFF000000L
-
 /** WCAG AA for normal text. */
 private const val MIN_CONTRAST = 4.5f
 
