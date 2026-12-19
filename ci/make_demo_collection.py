@@ -70,7 +70,8 @@ add(basic, deck("Stress::Nested"), [
     '<div style="color:#b00"><div>Line A</div><div>Line B</div></div><div>After</div>'
     '<div style="color:red"></div>foo <span style="color:#c00"> bar</span> baz',
     'Normal <span style="background-color: rgb(255, 255, 0);">highlighted</span> text'
-    '<br><span style="background-color:#ff0"><font color="#000000">font on yellow</font></span>',
+    '<br><span style="background-color:#ff0"><font color="#000000">font on yellow</font></span>'
+    '<br><span style="background-color: rgb(255, 255, 255); color: rgb(34, 34, 34);">pasted from a web page</span>',
 ])
 ug_css = """.card { padding: 1em 0; background-color: white; color: black; font-family: Verdana; font-size: 16px; text-align: center; }
 .type { margin-bottom: 0.25em; color: #333; font-size: 70%; font-weight: bold; text-transform: uppercase; }

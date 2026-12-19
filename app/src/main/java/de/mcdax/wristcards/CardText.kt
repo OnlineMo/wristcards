@@ -308,18 +308,26 @@ private fun toAnnotated(html: String, offsets: StyleOffsets): AnnotatedString {
         val z = (e - lead).coerceAtMost(trail - lead)
         return if (a < z) a until z else null
     }
+    // Sizes and colors (paints) are resolved into runs below, the other styles are applied as they are.
     val applications = mutableListOf<StyledApplication<SpanStyle>>()
     val paints = mutableListOf<StyledApplication<CssTextStyle>>()
+    // The same spans one by one in the order of Html.fromHtml, for pages without CSS (see below).
+    val htmlInOrder = mutableListOf<Pair<IntRange, SpanStyle>>()
     for (span in spanned.getSpans(0, spanned.length, Any::class.java)) {
         val r = range(map[spanned.getSpanStart(span)], map[spanned.getSpanEnd(span)]) ?: continue
         val paint = when (span) {
             is RelativeSizeSpan -> CssTextStyle(sizeEm = span.sizeChange)
             is SuperscriptSpan, is SubscriptSpan -> CssTextStyle(sizeEm = 0.75f)
-            is BackgroundColorSpan -> CssTextStyle(background = span.backgroundColor.toLong() and 0xFFFFFFFFL)
+            is BackgroundColorSpan ->
+                visibleBackground(span.backgroundColor.toLong() and 0xFFFFFFFFL)?.let { CssTextStyle(background = it) }
             is ForegroundColorSpan -> CssTextStyle(color = span.foregroundColor.toLong() and 0xFFFFFFFFL)
             else -> null
         }
-        if (paint != null) paints += StyledApplication(r, paint, priority = -1)
+        if (paint != null) {
+            val application = StyledApplication(r, paint, priority = -1)
+            paints += application
+            resolveRuns(listOf(application)).singleOrNull()?.value?.toSpanStyle()?.let { htmlInOrder += r to it }
+        }
         val style = when {
             span is StyleSpan && span.style == Typeface.BOLD -> SpanStyle(fontWeight = FontWeight.SemiBold)
             span is StyleSpan && span.style == Typeface.ITALIC -> SpanStyle(fontStyle = FontStyle.Italic)
@@ -333,20 +341,27 @@ private fun toAnnotated(html: String, offsets: StyleOffsets): AnnotatedString {
             else -> null
         } ?: continue
         applications += StyledApplication(r, style, priority = -1)
+        htmlInOrder += r to style
     }
-    for ((rawRange, css, id) in styledRanges) {
-        val r = range(map[rawRange.first], map[rawRange.last + 1]) ?: continue
-        paints += StyledApplication(r, css, id)
-        val decoration = css.copy(color = null, background = null, sizeEm = null).toSpanStyle() ?: continue
-        applications += StyledApplication(r, decoration, priority = id)
-    }
-    for ((r, paint) in resolveRuns(paints)) {
-        paint.toSpanStyle()?.let { b.addStyle(it, r.first, r.last + 1) }
-    }
-    // Outer ranges first, so a nested element overrides what it inherits from its parents.
-    for (application in orderStyleApplications(applications)) {
-        val r = application.range
-        b.addStyle(application.value, r.first, r.last + 1)
+    if (styledRanges.isEmpty() && !anyOverlap(paints)) {
+        // No CSS on this text and no nested sizes or colors: every span stands for itself. Keep Html.fromHtml's
+        // order, so pages without styles give exactly the same text as before CSS was supported.
+        for ((r, style) in htmlInOrder) b.addStyle(style, r.first, r.last + 1)
+    } else {
+        for ((rawRange, css, id) in styledRanges) {
+            val r = range(map[rawRange.first], map[rawRange.last + 1]) ?: continue
+            paints += StyledApplication(r, css, id)
+            val decoration = css.copy(color = null, background = null, sizeEm = null).toSpanStyle() ?: continue
+            applications += StyledApplication(r, decoration, priority = id)
+        }
+        for ((r, paint) in resolveRuns(paints)) {
+            paint.toSpanStyle()?.let { b.addStyle(it, r.first, r.last + 1) }
+        }
+        // Outer ranges first, so a nested element overrides what it inherits from its parents.
+        for (application in orderStyleApplications(applications)) {
+            val r = application.range
+            b.addStyle(application.value, r.first, r.last + 1)
+        }
     }
     for (c in clozes) {
         val r = range(c.first, c.last + 1) ?: continue

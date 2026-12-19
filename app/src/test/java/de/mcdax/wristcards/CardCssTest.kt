@@ -300,6 +300,62 @@ class CardCssTest {
         }
     }
 
+    @Test fun `white paper of pasted text is not drawn as a box, highlights and code backgrounds are`() {
+        assertNull(visibleBackground(white))
+        assertNull(visibleBackground(0xFFF4F4F4L))
+        assertNull(visibleBackground(0x00FFFF00L))
+        assertEquals(yellow, visibleBackground(yellow))
+        assertEquals(0xFF272822L, visibleBackground(0xFF272822L))
+        val pasted = prepareStyledPage(
+            """<span style="background-color: rgb(255, 255, 255); color: rgb(34, 34, 34);">pasted</span>""",
+        )
+        assertTrue(pasted.spans.isEmpty())
+    }
+
+    @Test fun `grey template body text gives way to the theme, night mode colors stay`() {
+        assertTrue(prepareStyledPage("<div>text</div>", ".card { color: #555 }").spans.isEmpty())
+        assertTrue(prepareStyledPage("<div>text</div>", "html { color: navy }").spans.isEmpty())
+        val night = prepareStyledPage("<div>text</div>", ".nightMode.card { color: #FFFAFA }").spans.values.single()
+        assertEquals(0xFFFFFAFAL, night.color)
+        // Inside the card, grey stays secondary text.
+        assertNotNull(prepareStyledPage("""<span class="x">t</span>""", ".x { color: #555 }").spans.values.single().color)
+    }
+
+    @Test fun `cloze gaps keep the app's own look`() {
+        val page = prepareStyledPage(
+            """<span class="cloze" data-ordinal="1">gap</span>""",
+            ".cloze { font-weight: bold; color: blue; } .nightMode .cloze { color: lightblue; }",
+        )
+        assertTrue(page.spans.isEmpty())
+        val inner = prepareStyledPage("""<span class="cloze"><span style="color:#0f0">x</span></span>""")
+        assertEquals(1, inner.spans.size)
+    }
+
+    @Test fun `font color inside a colored span of the same length wins`() {
+        val page = prepareStyledPage("""<span style="color:#0000ff"><font color="#ff0000">x</font></span>""")
+        val runs = resolveRuns(page.spans.map { (id, style) -> StyledApplication(0..0, style, id) })
+        val color = runs.single().value.color!!
+        assertTrue(((color shr 16) and 0xFF) > (color and 0xFF))
+        // A template rule beats the presentational <font color>.
+        val ruled = prepareStyledPage("""<font class="g" color="#ff0000">x</font>""", ".g { color: #00ff00 }")
+        assertEquals(0xFF00FF00L, ruled.spans.values.single().color)
+    }
+
+    @Test fun `default text on a light highlight is black, on a dark one the theme color`() {
+        fun on(background: Long) = resolveRuns(
+            listOf(StyledApplication(0..1, CssTextStyle(background = background), 0)),
+        ).single().value.color
+        assertEquals(black, on(yellow))
+        assertEquals(themeText, on(0xFF272822L))
+    }
+
+    @Test fun `overlap of style ranges`() {
+        fun at(range: IntRange) = StyledApplication(range, Unit, -1)
+        assertTrue(!anyOverlap(listOf(at(4..6), at(0..1), at(2..3))))
+        assertTrue(anyOverlap(listOf(at(0..3), at(3..4))))
+        assertTrue(anyOverlap(listOf(at(0..9), at(2..3))))
+    }
+
     @Test fun `compact light query is skipped`() {
         assertTrue(prepareStyledPage("<b>x</b>", "@media(prefers-color-scheme:light){b{color:red}}").spans.isEmpty())
     }

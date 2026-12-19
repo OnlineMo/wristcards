@@ -1,9 +1,18 @@
 package de.mcdax.wristcards
 
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.system.measureNanoTime
 
 class StyleTimingTest {
+    /** The first version searched each end tag from its start to the page end: 5 s for this page on a desktop. */
+    @Test fun `tags are scanned in linear time`() {
+        val html = "<br>".repeat(20_000) + "</div>"
+        prepareStyledPage(html)
+        val ms = measureNanoTime { prepareStyledPage(html) } / 1e6
+        assertTrue("took $ms ms", ms < 1000)
+    }
+
     @Test fun timing() {
         val geo = """<div><div class="value value--top">Sri Lanka</div><div class="info">Island country</div>
             <hr><div class="type">Capital</div><div class="value">?</div></div>"""

@@ -91,17 +91,46 @@ internal fun resolveRuns(styles: List<StyledApplication<CssTextStyle>>): List<St
             size = item.value.sizeEm ?: size
         }
         if (color == null && background == null && size == null) return@mapNotNull null
-        val foreground = if (background != null) {
-            adaptForeground(color ?: 0xFFE6E6E6L, background) ?: 0xFFFFFFFFL
-        } else color?.let { adaptForeground(it, BLACK) }
+        val foreground = when {
+            background == null -> color?.let { adaptForeground(it, BLACK) }
+            color == null -> defaultTextOn(background)
+            else -> adaptForeground(color, background) ?: defaultTextOn(background)
+        }
         StyledApplication(start until end, CssTextStyle(foreground, background, size), 0)
     }
+}
+
+/** True if two of [ranges] share a character. */
+internal fun <T> anyOverlap(ranges: List<StyledApplication<T>>): Boolean =
+    ranges.sortedBy { it.range.first }.zipWithNext().any { (a, b) -> b.range.first <= a.range.last }
+
+/** Text without a color of its own on [background]: the theme's text color, or black on a light highlight. */
+private fun defaultTextOn(background: Long): Long =
+    if (contrastRatio(THEME_TEXT, background) >= contrastRatio(BLACK, background)) THEME_TEXT else BLACK
+
+/**
+ * The background to draw behind text, or null. Transparent backgrounds and the near-white "paper" of text pasted
+ * from a web page (`background-color: rgb(255, 255, 255)`) are dropped; on the watch they would be white boxes.
+ */
+internal fun visibleBackground(color: Long, parent: Long = BLACK): Long? {
+    if (alphaOf(color) == 0L) return null
+    val opaque = compositeOver(color, parent)
+    val channels = listOf(opaque shr 16, opaque shr 8, opaque).map { (it and 0xFF) / 255f }
+    val chroma = channels.max() - channels.min()
+    return if (colorLuminance(opaque) >= PAPER_LUMINANCE && chroma <= PAPER_CHROMA) null else opaque
 }
 
 // Bound per-side markup and span work on the watch. Further elements still keep their text.
 private const val MAX_STYLES = 256
 
 private const val BLACK = 0xFF000000L
+
+/** The theme's text color (`Theme.text`). */
+private const val THEME_TEXT = 0xFFE6E6E6L
+
+/** Backgrounds at least this light and at most this colorful count as paper, not as a highlight. */
+private const val PAPER_LUMINANCE = 0.7f
+private const val PAPER_CHROMA = 0.12f
 /** WCAG AA for normal text. */
 private const val MIN_CONTRAST = 4.5f
 
@@ -157,8 +186,8 @@ internal fun prepareStyledPage(html: String, css: String = "", geography: Boolea
     }
 
     // The page itself can carry colors (`.card { color: … }`); its background is always black.
-    val htmlStyle = styleOf(htmlElement, emptyList(), rules, "", BLACK, 1f, geography).first
-    val bodyStyle = styleOf(bodyElement, listOf(htmlElement), rules, "", BLACK, 1f, geography).first
+    val htmlStyle = styleOf(htmlElement, emptyList(), rules, "", "", BLACK, 1f, geography).first
+    val bodyStyle = styleOf(bodyElement, listOf(htmlElement), rules, "", "", BLACK, 1f, geography).first
     val htmlMarker = register(htmlStyle)
     val bodyMarker = register(bodyStyle)
     open(htmlMarker)
@@ -223,9 +252,15 @@ internal fun prepareStyledPage(html: String, css: String = "", geography: Boolea
         val element = CssElement(tag, attribute(attributes, "id"), classes(attributes))
         val parentBackground = stack.lastOrNull()?.background ?: BLACK
         val parentSize = stack.lastOrNull()?.size ?: 1f
-        val (style, background) = styleOf(
-            element, ancestors(), rules, attribute(attributes, "style"), parentBackground, parentSize, geography,
+        val fontColor = if (tag == "font") attribute(attributes, "color") else ""
+        val (ownStyle, ownBackground) = styleOf(
+            element, ancestors(), rules, attribute(attributes, "style"), fontColor, parentBackground, parentSize,
+            geography,
         )
+        // The app draws cloze gaps itself (withClozeColors); the template's `.cloze` look does not apply.
+        val cloze = "cloze" in element.classes
+        val style = if (cloze) null else ownStyle
+        val background = if (cloze) parentBackground else ownBackground
         val marker = register(style)
         open(marker)
         stack += OpenElement(element, marker, background, style?.sizeEm ?: parentSize)
@@ -242,6 +277,7 @@ private fun styleOf(
     ancestors: List<CssElement>,
     rules: List<CssRule>,
     inlineStyle: String,
+    fontColor: String,
     parentBackground: Long,
     parentSize: Float,
     geography: Boolean,
@@ -259,29 +295,37 @@ private fun styleOf(
         if (old == null || candidate.beats(old)) best[name] = candidate
     }
 
+    // <font color> is a presentational hint: weaker than every rule of the template, but it nests like CSS.
+    if (fontColor.isNotEmpty()) {
+        consider(CssDeclaration("color", fontColor, important = false), inline = false, specificity = 0, order = -1)
+    }
     rules.forEach { rule ->
-        if (rule.selectors.any { it.matches(element, ancestors) }) {
-            val specificity = rule.selectors.filter { it.matches(element, ancestors) }.maxOf { it.specificity() }
-            rule.declarations.forEach { consider(it, inline = false, specificity, rule.order) }
-        }
+        val specificity = rule.selectors.filter { it.matches(element, ancestors) }.maxOfOrNull { it.specificity() }
+        if (specificity != null) rule.declarations.forEach { consider(it, inline = false, specificity, rule.order) }
     }
     parseDeclarations(inlineStyle).forEach { consider(it, inline = true, specificity = 0, order = Int.MAX_VALUE) }
 
     var background = parentBackground
     var ownBackground: Long? = null
     if (element.tag in INLINE_BACKGROUND_TAGS) {
-        val value = best["background"]?.value
-        val parsed = value?.let { parseBackgroundColor(it) }
-        if (parsed != null && alphaOf(parsed) > 0) {
-            background = compositeOver(parsed, parentBackground)
-            ownBackground = background
+        val parsed = best["background"]?.value?.let { parseBackgroundColor(it) }
+        val visible = parsed?.let { visibleBackground(it, parentBackground) }
+        if (visible != null) {
+            background = visible
+            ownBackground = visible
         }
     }
 
-    val color = best["color"]?.value?.let { parseCssColor(it) }?.let { adaptForeground(it, background) }
+    val page = element.tag == "html" || element.tag == "body" || "card" in element.classes
+    val color = best["color"]?.value?.let { parseCssColor(it) }?.let { parsed ->
+        // The page's text color suits the template's paper. The watch's theme color replaces it unless it is
+        // already readable on black (a night-mode color); lifted grey body text would only dim the whole card.
+        if (page) compositeOver(parsed, BLACK).takeIf { contrastRatio(it, BLACK) >= MIN_CONTRAST }
+        else adaptForeground(parsed, background)
+    }
     // The watch owns the base size. Keep the existing Ultimate Geography layout (formerly <small>).
     val size = when {
-        element.tag == "html" || element.tag == "body" || "card" in element.classes -> 1f
+        page -> 1f
         geography && ("type" in element.classes || "info" in element.classes) -> 0.8f
         geography && "value" in element.classes -> 1f
         else -> best["font-size"]?.value?.let { parseFontSize(it, parentSize) }
