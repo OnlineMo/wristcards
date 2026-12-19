@@ -1,6 +1,5 @@
 package de.mcdax.wristcards
 
-import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToLong
 
@@ -12,7 +11,7 @@ import kotlin.math.roundToLong
  * meaning), they keep their hue and are lifted until they are readable on the effective background.
  *
  * Everything here is plain Kotlin without Android classes: [prepareStyledPage] rewrites the HTML with
- * marker characters and returns the styles by marker id; CardText turns those into Compose spans after
+ * empty boundary tags and returns the styles by marker id; CardText turns those into Compose spans after
  * Html.fromHtml. That keeps the rules testable in the JVM tests.
  */
 
@@ -27,7 +26,7 @@ internal data class CssTextStyle(
     val strike: Boolean? = null,
 )
 
-/** [html] carries the marker characters, [spans] maps a marker id to its style. */
+/** [html] carries empty boundary tags, [spans] maps a marker id to its style. */
 internal data class StyledPage(val html: String, val spans: Map<Int, CssTextStyle>)
 
 /** A style range in final text coordinates; [priority] orders ranges that cover the same text. */
@@ -44,11 +43,63 @@ internal fun <T> orderStyleApplications(applications: List<StyledApplication<T>>
             .thenBy { it.priority },
     )
 
-// Marker characters in the prepared HTML; CardText.toAnnotated removes them and applies the styles.
-// E000/E001 are the cloze gaps and E010/E011 the block placeholders, so start at E100.
-internal const val STYLE_START_BASE = '\uE100'
-internal const val STYLE_END_BASE = '\uE200'
-internal const val STYLE_MARKER_COUNT = 256
+/** Html.TagHandler reports the current length without inserting text that affects whitespace folding. */
+internal class StyleOffsets(private val styles: Map<Int, CssTextStyle>) {
+    private val starts = mutableMapOf<Int, Int>()
+    private val ranges = mutableListOf<StyledApplication<CssTextStyle>>()
+
+    fun record(tag: String, offset: Int) {
+        if (!tag.startsWith("wcs") && !tag.startsWith("wce")) return
+        val id = tag.substring(3).toIntOrNull() ?: return
+        if (id !in styles) return
+        if (tag[2] == 's') starts[id] = offset
+        else add(id, starts.remove(id) ?: return, offset)
+    }
+
+    private fun add(id: Int, start: Int, end: Int) {
+        if (start < end) ranges += StyledApplication(start until end, styles.getValue(id), id)
+    }
+
+    /** Only actually open elements continue across an image, audio or extra separator. */
+    fun finishBlock(length: Int): List<StyledApplication<CssTextStyle>> {
+        for (entry in starts.entries) {
+            add(entry.key, entry.value, length)
+            entry.setValue(0)
+        }
+        return ranges.toList().also { ranges.clear() }
+    }
+}
+
+/**
+ * Compose multiplies overlapping em spans. Emit one size and one foreground/background per run,
+ * rechecking inherited and Android font colors whenever the background changes.
+ */
+internal fun resolveRuns(styles: List<StyledApplication<CssTextStyle>>): List<StyledApplication<CssTextStyle>> {
+    val ordered = orderStyleApplications(styles)
+    val boundaries = ordered.flatMap { listOf(it.range.first, it.range.last + 1) }.toSortedSet()
+    val active = mutableListOf<StyledApplication<CssTextStyle>>()
+    var next = 0
+    return boundaries.zipWithNext().mapNotNull { (start, end) ->
+        active.removeAll { it.range.last < start }
+        while (next < ordered.size && ordered[next].range.first == start) active += ordered[next++]
+        var color: Long? = null
+        var background: Long? = null
+        var size: Float? = null
+        for (item in active) {
+            color = item.value.color ?: color
+            background = item.value.background ?: background
+            size = item.value.sizeEm ?: size
+        }
+        if (color == null && background == null && size == null) return@mapNotNull null
+        val foreground = if (background != null) {
+            adaptForeground(color ?: 0xFFE6E6E6L, background) ?: 0xFFFFFFFFL
+        } else color?.let { adaptForeground(it, BLACK) }
+        StyledApplication(start until end, CssTextStyle(foreground, background, size), 0)
+    }
+}
+
+// Bound per-side markup and span work on the watch. Further elements still keep their text.
+private const val MAX_STYLES = 256
 
 private const val BLACK = 0xFF000000L
 /** WCAG AA for normal text. */
@@ -80,8 +131,8 @@ internal fun extractStyleBlocks(html: String): String =
  * Adds style markers to [html] from [css] (the note type's CSS) and the inline `style` attributes,
  * and removes `<style>`/`<script>` blocks.
  */
-internal fun prepareStyledPage(html: String, css: String = ""): StyledPage {
-    val rules = parseCss(css + "\n" + extractStyleBlocks(html))
+internal fun prepareStyledPage(html: String, css: String = "", geography: Boolean = false): StyledPage {
+    val rules = cachedRules(appendStyleBlocks(css, html))
     val clean = SCRIPT_BLOCK.replace(STYLE_BLOCK.replace(html, ""), "")
     val spans = LinkedHashMap<Int, CssTextStyle>()
     val out = StringBuilder(clean.length + 64)
@@ -91,23 +142,23 @@ internal fun prepareStyledPage(html: String, css: String = ""): StyledPage {
 
     fun register(style: CssTextStyle?): Int? {
         if (style == null || style == CssTextStyle()) return null
-        if (spans.size >= STYLE_MARKER_COUNT) return null
+        if (spans.size >= MAX_STYLES) return null
         val id = spans.size
         spans[id] = style
         return id
     }
 
     fun open(id: Int?) {
-        if (id != null) out.append(STYLE_START_BASE + id)
+        if (id != null) out.append("<wcs").append(id).append("/>")
     }
 
     fun close(id: Int?) {
-        if (id != null) out.append(STYLE_END_BASE + id)
+        if (id != null) out.append("<wce").append(id).append("/>")
     }
 
-    // The page itself can carry colors and sizes (`.card { color: … }`); its background is always black.
-    val htmlStyle = styleOf(htmlElement, emptyList(), rules, "", BLACK).first
-    val bodyStyle = styleOf(bodyElement, listOf(htmlElement), rules, "", BLACK).first
+    // The page itself can carry colors (`.card { color: … }`); its background is always black.
+    val htmlStyle = styleOf(htmlElement, emptyList(), rules, "", BLACK, 1f, geography).first
+    val bodyStyle = styleOf(bodyElement, listOf(htmlElement), rules, "", BLACK, 1f, geography).first
     val htmlMarker = register(htmlStyle)
     val bodyMarker = register(bodyStyle)
     open(htmlMarker)
@@ -148,7 +199,7 @@ internal fun prepareStyledPage(html: String, css: String = ""): StyledPage {
             i = end
             continue
         }
-        val endTag = END_TAG.find(clean, lt)?.takeIf { it.range.first == lt }
+        val endTag = if (clean.startsWith("</", lt)) END_TAG.matchAt(clean, lt) else null
         if (endTag != null) {
             val tag = endTag.groupValues[1].lowercase()
             val index = stack.indexOfLast { it.element.tag == tag }
@@ -157,7 +208,7 @@ internal fun prepareStyledPage(html: String, css: String = ""): StyledPage {
             i = endTag.range.last + 1
             continue
         }
-        val startTag = START_TAG.find(clean, lt)?.takeIf { it.range.first == lt }
+        val startTag = START_TAG.matchAt(clean, lt)
         if (startTag == null) {
             out.append('<')
             i = lt + 1
@@ -171,10 +222,13 @@ internal fun prepareStyledPage(html: String, css: String = ""): StyledPage {
         if (selfClosing || tag in VOID_TAGS) continue
         val element = CssElement(tag, attribute(attributes, "id"), classes(attributes))
         val parentBackground = stack.lastOrNull()?.background ?: BLACK
-        val (style, background) = styleOf(element, ancestors(), rules, attribute(attributes, "style"), parentBackground)
+        val parentSize = stack.lastOrNull()?.size ?: 1f
+        val (style, background) = styleOf(
+            element, ancestors(), rules, attribute(attributes, "style"), parentBackground, parentSize, geography,
+        )
         val marker = register(style)
         open(marker)
-        stack += OpenElement(element, marker, background)
+        stack += OpenElement(element, marker, background, style?.sizeEm ?: parentSize)
     }
     closeTo(0)
     close(bodyMarker)
@@ -189,6 +243,8 @@ private fun styleOf(
     rules: List<CssRule>,
     inlineStyle: String,
     parentBackground: Long,
+    parentSize: Float,
+    geography: Boolean,
 ): Pair<CssTextStyle?, Long> {
     val best = HashMap<String, Candidate>()
 
@@ -218,12 +274,18 @@ private fun styleOf(
         val parsed = value?.let { parseBackgroundColor(it) }
         if (parsed != null && alphaOf(parsed) > 0) {
             background = compositeOver(parsed, parentBackground)
-            ownBackground = parsed
+            ownBackground = background
         }
     }
 
     val color = best["color"]?.value?.let { parseCssColor(it) }?.let { adaptForeground(it, background) }
-    val size = best["font-size"]?.value?.let { parseFontSize(it) }?.takeIf { abs(it - 1f) > 0.01f }
+    // The watch owns the base size. Keep the existing Ultimate Geography layout (formerly <small>).
+    val size = when {
+        element.tag == "html" || element.tag == "body" || "card" in element.classes -> 1f
+        geography && ("type" in element.classes || "info" in element.classes) -> 0.8f
+        geography && "value" in element.classes -> 1f
+        else -> best["font-size"]?.value?.let { parseFontSize(it, parentSize) }
+    }?.takeUnless { it == parentSize }
     val bold = best["font-weight"]?.value?.let { parseBold(it) }
     val italic = best["font-style"]?.value?.let { parseItalic(it) }
     val decoration = best["text-decoration"]?.value?.let { parseDecoration(it) }
@@ -332,14 +394,15 @@ private fun argbFromRgba(rgba: Long): Long {
 private fun alphaOf(color: Long): Long = (color ushr 24) and 0xFF
 
 /** Font sizes as multiples of the body text: px relative to Anki's 20px, clamped for the watch. */
-internal fun parseFontSize(raw: String): Float? {
+internal fun parseFontSize(raw: String, parent: Float = 1f): Float? {
     val match = FONT_SIZE.find(raw.trim().lowercase()) ?: return null
     val number = match.groupValues[1].toFloatOrNull() ?: return null
     val em = when (match.groupValues[2]) {
         "px" -> number / BASE_FONT_PX
         "pt" -> number * (96f / 72f) / BASE_FONT_PX
-        "em", "rem", "" -> number
-        "%" -> number / 100f
+        "em" -> number * parent
+        "rem", "" -> number
+        "%" -> number * parent / 100f
         else -> return null
     }
     return em.coerceIn(0.75f, 1.4f)
@@ -385,7 +448,7 @@ internal fun adaptForeground(color: Long, background: Long): Long? {
     val foreground = compositeOver(color, backgroundOpaque)
     if (contrastRatio(foreground, backgroundOpaque) >= MIN_CONTRAST) return foreground
     val hsl = rgbToHsl(foreground)
-    val dark = colorLuminance(backgroundOpaque) < 0.5f
+    val dark = contrastRatio(0xFFFFFFFFL, backgroundOpaque) >= MIN_CONTRAST
     if (dark && hsl.saturation < GREY_SATURATION && colorLuminance(foreground) < NEAR_BLACK_LUMINANCE) return null
     return adjustLightness(hsl, backgroundOpaque, raise = dark)
 }
@@ -462,7 +525,7 @@ private fun hslToRgb(hue: Float, saturation: Float, lightness: Float): Triple<Fl
 
 internal data class CssElement(val tag: String, val id: String?, val classes: Set<String>)
 
-private data class OpenElement(val element: CssElement, val marker: Int?, val background: Long)
+private data class OpenElement(val element: CssElement, val marker: Int?, val background: Long, val size: Float)
 
 private data class CssCompound(val tag: String?, val id: String?, val classes: Set<String>) {
     fun matches(element: CssElement): Boolean =
@@ -523,6 +586,21 @@ private val SUPPORTED_PROPERTIES = setOf(
     "color", "background", "font-size", "font-weight", "font-style", "text-decoration",
 )
 
+internal fun appendStyleBlocks(css: String, html: String): String {
+    val blocks = extractStyleBlocks(html)
+    return if (blocks.isEmpty()) css else css + "\n" + blocks
+}
+
+// A note type is shared by many cards, sides and hints. Keep only a few recent sheets.
+private val ruleCache = LinkedHashMap<String, List<CssRule>>(8, 0.75f, true)
+private fun cachedRules(css: String): List<CssRule> = synchronized(ruleCache) {
+    ruleCache.getOrPut(css) { parseCss(css) }.also {
+        if (ruleCache.size > 8) ruleCache.remove(ruleCache.keys.first())
+    }
+}
+
+private val LIGHT_SCHEME = Regex("""prefers-color-scheme\s*:\s*light\b""")
+
 private fun parseCss(css: String): List<CssRule> {
     val rules = mutableListOf<CssRule>()
     var order = 0
@@ -539,7 +617,7 @@ private fun parseCss(css: String): List<CssRule> {
                 prelude.startsWith("@media", ignoreCase = true) -> {
                     val condition = prelude.drop(6).lowercase()
                     // The watch is always dark; only the light-scheme rules must not apply.
-                    if (!condition.contains("prefers-color-scheme: light")) parse(body)
+                    if (!LIGHT_SCHEME.containsMatchIn(condition)) parse(body)
                 }
                 prelude.startsWith("@") -> Unit
                 else -> {

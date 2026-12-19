@@ -239,13 +239,75 @@ class CardCssTest {
         assertTrue(hover.spans.isEmpty())
     }
 
+
+    @Test fun `template sizes do not scale the watch and nested sizes are effective`() {
+        val page = prepareStyledPage(
+            """<div class="card"><div style="font-size:80%">a<b style="font-size:80%">b</b>""" +
+                """<i style="font-size:24px">c</i><u style="font-size:125%">d</u></div></div>""",
+            "html {font-size:28px} body {font-size:120%} .card {font-size:16px}",
+        )
+        assertEquals(listOf(0.8f, 0.75f, 1.2f, 1f), page.spans.values.map { it.sizeEm })
+        assertEquals(1.4f, parseFontSize("130%", 1.2f)!!, 0.001f)
+        assertEquals(1f, parseFontSize("1rem", 0.8f)!!, 0.001f)
+    }
+
+    @Test fun `geography retains watch sizes instead of applying another small factor`() {
+        val page = prepareStyledPage(
+            """<div class="type">Capital</div><div class="value">Lima</div><div class="info">Peru</div>""",
+            ".type {font-size:70%} .value {font-size:150%} .info {font-size:90%}", geography = true,
+        )
+        assertEquals(listOf(0.8f, 0.8f), page.spans.values.map { it.sizeEm })
+    }
+
+    @Test fun `style boundaries add no characters to whitespace or private use text`() {
+        for (html in listOf(
+            "<div><div>A</div><div>B</div></div><div>C</div>",
+            "a<div></div>b", "foo <span> bar</span>", "\n    <div>  A\n</div>", "a\uE100\uE2FFb",
+        )) {
+            assertEquals(html, prepareStyledPage(html).html)
+            val page = prepareStyledPage(html, "* {color:red}")
+            assertEquals(html, visible(page))
+            assertEquals(2 * page.spans.size, marker.findAll(page.html).count())
+        }
+    }
+
+    @Test fun `nested callbacks across images ignore missing starts and produce disjoint sizes`() {
+        val offsets = StyleOffsets(mapOf(0 to CssTextStyle(sizeEm = 0.8f), 1 to CssTextStyle(sizeEm = 1.2f)))
+        offsets.record("wce1", 1)
+        offsets.record("wcs0", 2)
+        offsets.record("wcs1", 3)
+        offsets.record("wce1", 5)
+        val runs = resolveRuns(offsets.finishBlock(6))
+        assertEquals(listOf(2..2, 3..4, 5..5), runs.map { it.range })
+        assertEquals(listOf(0.8f, 1.2f, 0.8f), runs.map { it.value.sizeEm })
+        offsets.record("wce0", 4)
+        assertEquals(0..3, offsets.finishBlock(8).single().range)
+    }
+
+    @Test fun `background adapts both default and inherited text and preserves black font tags`() {
+        val highlight = prepareStyledPage("""<span style="background-color:rgb(255,255,0)">x</span>""")
+            .spans.values.single()
+        for (base in listOf(null, white, 0xFF00FF00L)) {
+            val runs = resolveRuns(listOf(
+                StyledApplication(0..5, CssTextStyle(color = base), 0),
+                StyledApplication(1..4, highlight, 1),
+                StyledApplication(2..3, CssTextStyle(color = black), -1),
+            ))
+            val inner = runs.filter { it.value.background == yellow }
+            assertEquals(3, inner.size)
+            assertTrue(inner.all { contrastRatio(it.value.color!!, yellow) >= 4.5f })
+            assertEquals(black, inner[1].value.color)
+        }
+    }
+
+    @Test fun `compact light query is skipped`() {
+        assertTrue(prepareStyledPage("<b>x</b>", "@media(prefers-color-scheme:light){b{color:red}}").spans.isEmpty())
+    }
+
     // --- Helpers ---
 
-    private fun visible(page: StyledPage): String {
-        val startEnd = STYLE_START_BASE + STYLE_MARKER_COUNT - 1
-        val endEnd = STYLE_END_BASE + STYLE_MARKER_COUNT - 1
-        return page.html.filterNot { it in STYLE_START_BASE..startEnd || it in STYLE_END_BASE..endEnd }
-    }
+    private val marker = Regex("""<wc[se]\d+/>""")
+    private fun visible(page: StyledPage): String = marker.replace(page.html, "")
 
     private fun textOf(page: StyledPage): String =
         visible(page).replace(Regex("<[^>]+>"), "").trim()
