@@ -96,6 +96,9 @@ private val LIST_TAGS = Regex("""</?(ul|ol|li)[^>]*>""", RegexOption.IGNORE_CASE
 private val CODE_OPEN = Regex("""<(code|pre)\b[^>]*>""", RegexOption.IGNORE_CASE)
 private val CODE_CLOSE = Regex("""</(code|pre)>""", RegexOption.IGNORE_CASE)
 private val HR_ANY = Regex("""<hr\b[^>]*>""", RegexOption.IGNORE_CASE)
+private val COMMENT = Regex("""<!--[\s\S]*?-->""")
+private val LINE_BREAK = Regex("""</?(?:br|hr|div|p|h[1-6]|ul|ol|li|table|tr|td|th|section|blockquote|pre)\b[^>]*>""", RegexOption.IGNORE_CASE)
+private val ANY_TAG = Regex("""</?[a-z][^>]*>""", RegexOption.IGNORE_CASE)
 
 // Ultimate Geography uses these semantic classes for all four templates.
 // Only reshape flat divs; unknown/nested content stays unchanged.
@@ -130,24 +133,44 @@ private fun prepareGeography(html: String): String = GEO_DIV.replace(html) { div
     "<div${div.groupValues[1]}>$content</div>"
 }
 
-/** Answer side: only the part after <hr id=answer>, so the answer is at the top. */
-fun answerPart(answerHtml: String): String {
+/** What a page shows, line by line: its text without tags, its images and its audio files. For comparing pages. */
+fun shownLines(html: String, audio: List<String?>): Set<String> {
+    var h = STRIP_BLOCKS.replace(html, "").replace(COMMENT, "").replace(BUTTON, "").replace(HIDDEN_DIV, "")
+    h = h.replace("&nbsp;", " ").replace('\u00a0', ' ').replace(WHITESPACE, " ")
+    h = IMG.replace(h) { "\nimage:${it.groupValues[1]}\n" }
+    // Without a file (text to speech) there is nothing to play.
+    h = PLAY_TAG.replace(h) { tag -> audio.getOrNull(tag.groupValues[1].toInt())?.let { "\naudio:$it\n" }.orEmpty() }
+    return h.replace(LINE_BREAK, "\n").replace(ANY_TAG, "").lines().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+}
+
+/**
+ * Answer side: if the part before <hr id=answer> only repeats the question ([questionLines], see [shownLines]), it is
+ * dropped, so the answer is at the top. Anything else there (a reading, an example, audio) is only on this side: keep it.
+ */
+fun answerPart(answerHtml: String, audio: List<String?>, questionLines: Set<String>): String {
     val m = HR_ANSWER.find(answerHtml) ?: return answerHtml
+    val before = answerHtml.substring(0, m.range.first)
     val answer = answerHtml.substring(m.range.last + 1)
-    // Capital answer first, but don't lose the asked country and its hints.
-    return if (isGeography(answerHtml)) answer + "<hr>" + answerHtml.substring(0, m.range.first)
-        else answer
+    return when {
+        // Capital answer first, but don't lose the asked country and its hints.
+        isGeography(answerHtml) -> "$answer<hr>$before"
+        questionLines.containsAll(shownLines(before, audio)) -> answer
+        else -> answerHtml
+    }
 }
 
 /**
  * [html] is the rendered page, in which audio already appears as [anki:play:q:N] (extractAvTags),
  * [isAnswer] controls whether native IO shapes are drawn uncovered. [css] is the note type's CSS;
  * `<style>` blocks of the page are merged into it, so colors from classes and `.nightMode` apply.
+ * [questionLines] are the [shownLines] of the question, for the answer side.
  */
-fun parseSide(html: String, css: String = "", audio: List<String?>, isAnswer: Boolean): CardSide {
+fun parseSide(
+    html: String, css: String = "", audio: List<String?>, isAnswer: Boolean, questionLines: Set<String> = emptySet(),
+): CardSide {
     // Include styles before the answer separator exactly once, even when answerPart drops the front.
     val pageCss = appendStyleBlocks(css, html)
-    var h = STRIP_BLOCKS.replace(if (isAnswer) answerPart(html) else html, "")
+    var h = STRIP_BLOCKS.replace(if (isAnswer) answerPart(html, audio, questionLines) else html, "")
     val geography = isGeography(h)
     if (geography) h = prepareGeography(h)
     h = BUTTON.replace(h, "")
