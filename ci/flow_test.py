@@ -1004,22 +1004,71 @@ def chosen_buttons():
         set_settings()
 
 
+def expect_nodes_apart(settings):
+    """Fails if the rectangles of the four rating buttons overlap on an answer with these settings."""
+    set_settings(settings)
+    start("Spanish")
+    wait_for(r".")
+    sh("input tap 227 180")
+    wait_for(r"^Again")
+    found = [(n.get("text"), tuple(map(int, re.findall(r"\d+", n.get("bounds")))))
+             for n in ui_tree().iter("node") if re.search(r"^(Again|Hard|Good|Easy)", n.get("text", ""))]
+    if len(found) != 4:
+        raise Failure(f"want four rating buttons, got {found}")
+    for i, (name, a) in enumerate(found):
+        for other, b in found[i + 1:]:
+            if a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]:
+                raise Failure(f"{name} {a} overlaps {other} {b}")
+
+
 def rating_nodes_apart():
     # Screen readers find a button by its rectangle. On the arc of the thinnest bar the rectangles come closest.
     try:
-        set_settings('<int name="gradeBarHeight" value="24" />')
+        expect_nodes_apart('<int name="gradeBarHeight" value="24" />')
+    finally:
+        set_settings()
+
+
+ROUND_STYLE = '<string name="gradeStyle">ROUND</string>'
+
+
+def round_nodes_apart():
+    # The same for the round buttons: the smallest are closest together, the largest reach furthest up the edge, and
+    # the largest tap area must not make the rectangles grow into each other.
+    try:
+        for size, raised in ((32, 0), (60, 0), (40, 40)):
+            expect_nodes_apart(f'{ROUND_STYLE}<int name="roundButtonSize" value="{size}" />'
+                               f'<int name="roundButtonRaise" value="{raised}" />'
+                               '<int name="roundButtonTapExtra" value="24" />')
+    finally:
+        set_settings()
+
+
+def round_buttons_rate():
+    # A tap on a round button gives its rating, and so does one in the invisible room above it.
+    size, extra = 40, 20
+    try:
+        before, _ = device_revlog()
+        set_settings(f'{ROUND_STYLE}<int name="roundButtonSize" value="{size}" />'
+                     f'<int name="roundButtonTapExtra" value="{extra}" />')
         start("Spanish")
         wait_for(r".")
         sh("input tap 227 180")
-        wait_for(r"^Again")
-        found = [(n.get("text"), tuple(map(int, re.findall(r"\d+", n.get("bounds")))))
-                 for n in ui_tree().iter("node") if re.search(r"^(Again|Hard|Good|Easy)", n.get("text", ""))]
-        if len(found) != 4:
-            raise Failure(f"want four rating buttons, got {found}")
-        for i, (name, a) in enumerate(found):
-            for other, b in found[i + 1:]:
-                if a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]:
-                    raise Failure(f"{name} {a} overlaps {other} {b}")
+        good, easy = wait_for(r"^Good"), wait_for(r"^Easy")
+        # Separate buttons on an arc, not the bar: the outer one is higher.
+        if easy[2][1] >= good[2][1]:
+            raise Failure(f"Easy is at y={easy[2][1]}, Good at y={good[2][1]}; want Easy higher up")
+        tap(good)
+        wait_for(r"^Undo$", timeout=5, desc=True)
+        expect_one_more(before, 3)
+        start("Spanish")
+        wait_for(r".")
+        sh("input tap 227 180")
+        x, y = wait_for(r"^Good")[2]
+        above = y - (size + extra)  # 2 px per dp: half the button and half the room above it
+        sh(f"input tap {x} {above}")
+        wait_for(r"^Undo$", timeout=5, desc=True)
+        expect_one_more(before + 1, 3)
     finally:
         set_settings()
 
@@ -1131,6 +1180,46 @@ def rating_bar_settings():
         tap(wait_for(r"^Smaller$", desc=True))
         wait_for(r"^\+1 dp$")
         expect_stored('name="gradeTapExtra" value="1"')
+    finally:
+        set_settings()
+
+
+def round_button_settings():
+    # The style page changes the buttons below at once, each value has its page, and the bar's height survives.
+    above_buttons = (0.2, 0.62)
+    try:
+        set_settings('<int name="gradeBarHeight" value="30" />', note_seconds=5)
+        open_settings(r"^Rating$")
+        tap(scroll_to(r"^Button style$"))
+        bar = wait_for(r"^Good, ")
+        tap(scroll_to(r"^Round buttons$", band=above_buttons))
+        expect_stored(ROUND_STYLE)
+        if wait_for(r"^Good, ")[2] == bar[2]:
+            raise Failure(f"the buttons did not change with their style; Good is still at {bar[2]}")
+        sh("input keyevent BACK")
+        for row, unit, first, less, more, key in (
+                (r"^Button size$", "", 40, "Smaller", "Larger", "roundButtonSize"),
+                (r"^Button position$", r"\+", 6, "Lower", "Higher", "roundButtonRaise"),
+                (r"^Tap area$", r"\+", 4, "Smaller", "Larger", "roundButtonTapExtra")):
+            tap(scroll_to(row))
+            wait_for(rf"^{unit}{first} dp$")
+            tap(wait_for(f"^{more}$", desc=True))
+            wait_for(rf"^{unit}{first + 1} dp$")
+            for value in (first, first - 1):
+                tap(wait_for(f"^{less}$", desc=True))
+                wait_for(rf"^{unit}{value} dp$")
+            expect_stored(f'name="{key}" value="{first - 1}"')
+            sh("input keyevent BACK")
+        # Back to the bar, from a fresh start: it has the height it had, and the round buttons keep their values.
+        open_settings(r"^Rating$")
+        tap(scroll_to(r"^Button style$"))
+        tap(scroll_to(r"^Edge bar$", band=above_buttons))
+        expect_stored('<string name="gradeStyle">BAR</string>')
+        sh("input keyevent BACK")
+        tap(scroll_to(r"^Button height$"))
+        wait_for(r"^30 dp$")
+        for key, value in (("roundButtonSize", 39), ("roundButtonRaise", 5), ("roundButtonTapExtra", 3)):
+            expect_stored(f'name="{key}" value="{value}"')
     finally:
         set_settings()
 
@@ -1858,9 +1947,12 @@ step("no swipe tip when both swipes are off", no_swipe_tip_without_swipes)
 step("swiping on the swipe tip grades exactly once", swipe_on_swipe_tip_grades_once)
 step("only the chosen rating buttons, in the chosen order", chosen_buttons)
 step("rating buttons do not overlap for screen readers", rating_nodes_apart)
+step("round rating buttons do not overlap for screen readers", round_nodes_apart)
+step("round rating buttons grade, also in the room around them", round_buttons_rate)
 step("an image right above the thin rating bar opens and grades nothing", image_above_thin_bar)
 step("without buttons the answer comes without them", no_buttons)
 step("rating buttons and their height are changed in the settings", rating_bar_settings)
+step("the style and the values of the round buttons are changed in the settings", round_button_settings)
 step("a tap on the ringed deck closes the tip and opens the deck", tip_ring_tap_opens_deck)
 step("back on a tip closes it; only the back tip goes back", back_on_tips)
 step("opened from the app list and the watch face, back leaves the app at once", back_after_second_start)

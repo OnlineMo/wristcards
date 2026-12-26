@@ -12,6 +12,8 @@ off. A frame fails if such pixels lie outside the circle shrunk by MARGIN (a sma
 whose panel is a little smaller relative to the layout than the emulator's).
 Exception: the rating bar's plain surface may run through that band up to the edge of the display (surface());
 labels and lines on it may not, and nothing may be drawn beyond the edge.
+Screens with the round rating buttons ("round_buttons") are checked without that exception and down to the lowest
+row: those buttons lie below the band of rows that counts elsewhere, and nothing of them may reach the edge.
 Only the band of rows within BAND of the radius around the centre counts: at the top and bottom, list content
 scrolls in and out through the edge, which every scrolling list does and the review accepts. What Play
 rejected were items cut off at the sides (an item at about half the radius above the centre poking out right).
@@ -37,6 +39,20 @@ DISPLAYS = [
     {"name": "227 dp", "size": 454, "density": 320, "font": 1.0},
 ]
 TO_SETTINGS = [["swipe", 0.5, 0.85, 0.5, 0.2, 1500]] * 4 + [["tap_text", "Settings"]]
+ROUND_BUTTONS = "--ez roundButtons true"
+
+
+def round_settings(name, row, extras=""):
+    """A page of the round buttons' settings, opened by tapping `row` on the rating page."""
+    return {"name": f"settings {name}", "round_buttons": True, "extras": f"{ROUND_BUTTONS} {extras}".strip(),
+            "steps": TO_SETTINGS + [["tap_text", "^Rating$"], ["tap_text", row]], "shows": r"^Good, "}
+
+
+def round_answer(name, extras=""):
+    return {"name": f"answer {name}", "round_buttons": True, "deck": "Physics",
+            "extras": f"{ROUND_BUTTONS} {extras}".strip(), "steps": [["tap", 0.5, 0.4]], "shows": r"^Good, "}
+
+
 SCREENS = [
     {"name": "sign in", "signed_out": True, "steps": [["tap_text", "^Sign in( on watch)?$"]]},
     {"name": "welcome", "signed_out": True, "steps": [], "shows": r"^Set up on phone$"},
@@ -64,6 +80,16 @@ SCREENS = [
     {"name": "answer", "deck": "Physics", "steps": [["tap", 0.5, 0.4]]},
     {"name": "answer thin bar", "deck": "Physics", "extras": "--ei barHeight 24", "steps": [["tap", 0.5, 0.4]]},
     {"name": "answer thick bar", "deck": "Physics", "extras": "--ei barHeight 46", "steps": [["tap", 0.5, 0.4]]},
+    # The round buttons, where they come closest to the edge: lowest and largest, and their drawn tap area.
+    round_settings("button style", "^Button style$"),
+    round_settings("round button size", "^Button size$", "--ei roundSize 60 --ei roundRaise 0"),
+    round_settings("round button position", "^Button position$", "--ei roundRaise 0"),
+    round_settings("round tap area", "^Tap area$", "--ei roundSize 60 --ei roundRaise 0 --ei roundTapExtra 24"),
+    round_settings("round tap area, small buttons", "^Tap area$", "--ei roundSize 32 --ei roundRaise 0 --ei roundTapExtra 24"),
+    round_answer("round buttons"),
+    round_answer("small round buttons", "--ei roundSize 32 --ei roundRaise 0"),
+    round_answer("largest round buttons", "--ei roundSize 60 --ei roundRaise 0"),
+    round_answer("two round buttons", "--ei roundSize 60 --ei roundRaise 0 --es gradeButtons AGAIN,GOOD"),
     # Intro tips (ci/tips.py): text, arrows and rings must stay inside the display too.
     # "shows": the tip's first line, so a screen without its tip fails instead of passing as an empty check.
     {"name": "tip deck list", "tips": ["decks"], "hints_seen": True, "steps": [], "shows": r"^Tap a deck to study"},
@@ -112,8 +138,9 @@ def surface(px, x, y, cx, cy, radius, bg):
     return all(min(a, b) - TOLERANCE <= c <= max(a, b) + TOLERANCE for c, a, b in zip(px[x, y], inner, bg))
 
 
-def outside(img):
-    """Pixels outside the (shrunk) display circle that differ from the background, except surface()."""
+def outside(img, round_buttons=False):
+    """Pixels outside the (shrunk) display circle that differ from the background, except surface(). With
+    `round_buttons` without that exception, and in all rows from the usual ones down to the bottom."""
     img = img.convert("RGB")
     w, h = img.size
     cx, cy, r = (w - 1) / 2, (h - 1) / 2, min(w, h) / 2 * (1 - MARGIN)
@@ -122,14 +149,14 @@ def outside(img):
     bad = []
     for y in range(h):
         dy = y - cy
-        if abs(dy) > BAND * r:
+        if dy < -BAND * r or (dy > BAND * r and not round_buttons):
             continue
-        half = math.sqrt(r * r - dy * dy)
+        half = math.sqrt(max(0, r * r - dy * dy))
         xs = [x for x in range(w) if abs(x - cx) > half]
         for x in xs:
             p = px[x, y]
             if max(abs(p[0] - bg[0]), abs(p[1] - bg[1]), abs(p[2] - bg[2])) > TOLERANCE \
-                    and not surface(px, x, y, cx, cy, min(w, h) / 2, bg):
+                    and (round_buttons or not surface(px, x, y, cx, cy, min(w, h) / 2, bg)):
                 bad.append((x, y))
     return bad
 
@@ -186,7 +213,7 @@ def main():
                         break  # end of the list: the last swipe moved nothing
                     previous = png
                     img = Image.open(io.BytesIO(png))
-                    bad = outside(img)
+                    bad = outside(img, screen.get("round_buttons", False))
                     checked += 1
                     if len(bad) >= MIN_PIXELS:
                         worst = max(worst, len(bad))
