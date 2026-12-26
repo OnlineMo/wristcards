@@ -53,7 +53,7 @@
     <string name="set_round_size">Düğme boyutu</string>
     <string name="size_smaller">Daha küçük</string>
     <string name="size_larger">Daha büyük</string>
-    <string name="set_round_position">Düğme konumu</string>
+    <string name="set_round_distance">Kenara uzaklık</string>
     <string name="buttons_order_hint">İstediğiniz sırayla açın, soldan sağa dizilirler.</string>
     <string name="buttons_position">Konum %1$d</string>
     <string name="buttons_all_off">Tümünü kapat</string>

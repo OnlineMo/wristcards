@@ -82,7 +82,7 @@ fun NavGraphBuilder.settingsGraph(nav: NavHostController, repo: AnkiRepository, 
             SettingsPage.TAPAREA -> GradeTapExtraScreen()
             SettingsPage.STYLE -> GradeStyleScreen()
             SettingsPage.ROUNDSIZE -> RoundButtonSizeScreen()
-            SettingsPage.ROUNDPOSITION -> RoundButtonPositionScreen()
+            SettingsPage.ROUNDDISTANCE -> RoundButtonDistanceScreen()
             SettingsPage.ROUNDTAPAREA -> RoundButtonTapExtraScreen()
             else -> SettingsScreen(repo, page, onNavigate = { nav.navigate(it) })
         }
@@ -164,13 +164,13 @@ private enum class SettingsPage(@StringRes val title: Int, @StringRes val summar
     TAPAREA(R.string.set_tap_extra, R.string.page_rating_summary),
     STYLE(R.string.set_button_style, R.string.page_rating_summary),
     ROUNDSIZE(R.string.set_round_size, R.string.page_rating_summary),
-    ROUNDPOSITION(R.string.set_round_position, R.string.page_rating_summary),
+    ROUNDDISTANCE(R.string.set_round_distance, R.string.page_rating_summary),
     ROUNDTAPAREA(R.string.set_tap_extra, R.string.page_rating_summary),
 }
 
 private val barPages = listOf(
     SettingsPage.BUTTONS, SettingsPage.HEIGHT, SettingsPage.TAPAREA,
-    SettingsPage.STYLE, SettingsPage.ROUNDSIZE, SettingsPage.ROUNDPOSITION, SettingsPage.ROUNDTAPAREA,
+    SettingsPage.STYLE, SettingsPage.ROUNDSIZE, SettingsPage.ROUNDDISTANCE, SettingsPage.ROUNDTAPAREA,
 )
 
 /** The pages reached from another submenu than the overview, with that submenu. */
@@ -244,8 +244,8 @@ private fun SettingsScreen(repo: AnkiRepository, page: SettingsPage?, onNavigate
                                 }
                             }
                             item {
-                                NavRow(R.string.set_round_position, stringResource(R.string.tap_extra_value, roundButtons.raise)) {
-                                    onNavigate("settings/page/${SettingsPage.ROUNDPOSITION.name}")
+                                NavRow(R.string.set_round_distance, stringResource(R.string.bar_height_value, roundButtons.distance)) {
+                                    onNavigate("settings/page/${SettingsPage.ROUNDDISTANCE.name}")
                                 }
                             }
                             item {
@@ -269,7 +269,7 @@ private fun SettingsScreen(repo: AnkiRepository, page: SettingsPage?, onNavigate
 
             // Screens of their own, see settingsGraph.
             SettingsPage.BUTTONS, SettingsPage.HEIGHT, SettingsPage.TAPAREA,
-            SettingsPage.STYLE, SettingsPage.ROUNDSIZE, SettingsPage.ROUNDPOSITION, SettingsPage.ROUNDTAPAREA -> Unit
+            SettingsPage.STYLE, SettingsPage.ROUNDSIZE, SettingsPage.ROUNDDISTANCE, SettingsPage.ROUNDTAPAREA -> Unit
 
             SettingsPage.SOUND -> {
                 item { ChoiceRow(audioOutputChoice, s, onNavigate) }

@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
         if (debugIntent?.getBooleanExtra("conflict", false) == true) SyncController.previewConflictOnStart = true
         // For screenshots: --ei barHeight 24, --ei tapExtra 12, --es gradeButtons AGAIN,GOOD (or none) and --ez swipes false show the
         // rating bar that way until the app is closed, without storing it (withDebugExtras). --ez roundButtons true shows
-        // the round buttons instead, --ei roundSize 40, --ei roundRaise 6 and --ei roundTapExtra 4 how.
+        // the round buttons instead, --ei roundSize 40, --ei roundDistance 4 and --ei roundTapExtra 4 how.
         if (debugIntent != null) {
             SettingsStore.get(this).preview {
                 fun dp(extra: String) = debugIntent.getIntExtra(extra, -1).takeIf { dp -> dp >= 0 }
@@ -91,7 +91,7 @@ class MainActivity : ComponentActivity() {
                     tapExtra = dp("tapExtra"),
                     round = flag("roundButtons"),
                     roundSize = dp("roundSize"),
-                    roundRaise = dp("roundRaise"),
+                    roundDistance = dp("roundDistance"),
                     roundTapExtra = dp("roundTapExtra"),
                 )
             }

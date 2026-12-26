@@ -53,7 +53,7 @@
     <string name="set_round_size">Rozmiar przycisków</string>
     <string name="size_smaller">Mniejszy</string>
     <string name="size_larger">Większy</string>
-    <string name="set_round_position">Położenie przycisków</string>
+    <string name="set_round_distance">Odległość od krawędzi</string>
     <string name="buttons_order_hint">Włączaj w wybranej kolejności, od lewej do prawej.</string>
     <string name="buttons_position">Pozycja %1$d</string>
     <string name="buttons_all_off">Wyłącz wszystkie</string>

@@ -17,15 +17,15 @@ class SettingsStorageTest {
     @Test fun `both styles keep their own values, whichever is chosen`() {
         for (style in GradeStyle.entries) {
             val s = AppSettings(
-                gradeStyle = style, gradeBarHeight = 27, gradeTapExtra = 3, roundButtonSize = 51, roundButtonRaise = 17, roundButtonTapExtra = 9,
+                gradeStyle = style, gradeBarHeight = 27, gradeTapExtra = 3, roundButtonSize = 51, roundButtonDistance = 17, roundButtonTapExtra = 9,
             )
             assertEquals(s, MapPreferences().also { writeSettings(it, s) }.let(::readSettings))
         }
     }
 
     @Test fun `an unknown style and values out of range are put right`() {
-        val s = readSettings(MapPreferences("gradeStyle" to "SQUARE", "roundButtonSize" to 999, "roundButtonRaise" to -5, "roundButtonTapExtra" to 99))
-        assertEquals(AppSettings(roundButtonSize = 60, roundButtonRaise = 0, roundButtonTapExtra = 24), s)
+        val s = readSettings(MapPreferences("gradeStyle" to "SQUARE", "roundButtonSize" to 999, "roundButtonDistance" to -5, "roundButtonTapExtra" to 99))
+        assertEquals(AppSettings(roundButtonSize = 60, roundButtonDistance = 2, roundButtonTapExtra = 24), s)
     }
 }
 

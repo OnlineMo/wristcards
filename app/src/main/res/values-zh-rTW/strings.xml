@@ -53,7 +53,7 @@
     <string name="set_round_size">按鈕大小</string>
     <string name="size_smaller">縮小</string>
     <string name="size_larger">放大</string>
-    <string name="set_round_position">按鈕位置</string>
+    <string name="set_round_distance">與邊緣的距離</string>
     <string name="buttons_order_hint">依想要的順序開啟，由左至右排列。</string>
     <string name="buttons_position">位置 %1$d</string>
     <string name="buttons_all_off">全部關閉</string>

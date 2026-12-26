@@ -1033,12 +1033,12 @@ ROUND_STYLE = '<string name="gradeStyle">ROUND</string>'
 
 
 def round_nodes_apart():
-    # The same for the round buttons: the smallest are closest together, the largest reach furthest up the edge, and
-    # the largest tap area must not make the rectangles grow into each other.
+    # The same for the round buttons: the smallest are closest together, most of all far from the edge, the largest reach
+    # furthest up, and the largest tap area must not make the rectangles grow into each other.
     try:
-        for size, raised in ((32, 0), (60, 0), (40, 40)):
+        for size, distance in ((32, 2), (60, 2), (32, 24)):
             expect_nodes_apart(f'{ROUND_STYLE}<int name="roundButtonSize" value="{size}" />'
-                               f'<int name="roundButtonRaise" value="{raised}" />'
+                               f'<int name="roundButtonDistance" value="{distance}" />'
                                '<int name="roundButtonTapExtra" value="24" />')
     finally:
         set_settings()
@@ -1199,7 +1199,7 @@ def round_button_settings():
         sh("input keyevent BACK")
         for row, unit, first, less, more, key in (
                 (r"^Button size$", "", 40, "Smaller", "Larger", "roundButtonSize"),
-                (r"^Button position$", r"\+", 6, "Lower", "Higher", "roundButtonRaise"),
+                (r"^Distance to edge$", "", 4, "Smaller", "Larger", "roundButtonDistance"),
                 (r"^Tap area$", r"\+", 4, "Smaller", "Larger", "roundButtonTapExtra")):
             tap(scroll_to(row))
             wait_for(rf"^{unit}{first} dp$")
@@ -1218,7 +1218,7 @@ def round_button_settings():
         sh("input keyevent BACK")
         tap(scroll_to(r"^Button height$"))
         wait_for(r"^30 dp$")
-        for key, value in (("roundButtonSize", 39), ("roundButtonRaise", 5), ("roundButtonTapExtra", 3)):
+        for key, value in (("roundButtonSize", 39), ("roundButtonDistance", 3), ("roundButtonTapExtra", 3)):
             expect_stored(f'name="{key}" value="{value}"')
     finally:
         set_settings()

@@ -29,8 +29,8 @@ sync server. No WebView: cards are translated from the rendered HTML into custom
 | | `DeckListScreen.kt`, `DeckListPrefs.kt` | Deck list, legend, conflict prompt; filtering/pinning/collapsing. |
 | | `ReviewScreen.kt` | Study view: gestures (swipe, double tap), overlay with undo, done screen. |
 | | `GradeBar.kt` | Rating buttons: what both styles have in common (`GradeSpec`, `GradeGeometry`), the geometry of the bar (ring segments on a round display, a row on others), drawing, taps (`gradeBarTaps`, on the container so scrolling and swiping still start there; in the invisible room around the buttons the card's own controls come first), screen reader nodes. |
-| | `RoundButtons.kt` | The other style, separate round buttons: their geometry, and `fitRoundButtons`, the only place that limits size and position to what the display has room for. |
-| | `GradeBarSettings.kt` | The rating buttons' settings pages (which buttons in which order, style, and per style height or size, position and tap area) with the real buttons as a live preview. |
+| | `RoundButtons.kt` | The other style, separate round buttons: their geometry, and `fitRoundButtons`, the only place that limits size and distance to the edge to what the display has room for. |
+| | `GradeBarSettings.kt` | The rating buttons' settings pages (which buttons in which order, style, and per style height or size, distance to the edge and tap area) with the real buttons as a live preview. |
 | | `CardBlocks.kt` | Rendering of the blocks (text, images, zoom, audio button, hint). |
 | | `RubyText.kt` | Text with readings above it (ruby, furigana): makes room for them and draws them. |
 | | `Tips.kt` | Intro mode: which one-time tip shows on which screen visit, which gestures a tip lets through, where its text goes. Pure functions, covered by the JVM tests. |

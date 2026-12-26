@@ -59,7 +59,7 @@
     <string name="set_round_size">Button size</string>
     <string name="size_smaller">Smaller</string>
     <string name="size_larger">Larger</string>
-    <string name="set_round_position">Button position</string>
+    <string name="set_round_distance">Distance to edge</string>
     <!-- Next intervals of Again, Hard, Good, Easy in the preview of the rating buttons -->
     <string name="sample_intervals" translatable="false">&lt;1m &lt;6m &lt;10m 4d</string>
     <string name="bar_height_value" translatable="false">%1$d dp</string>

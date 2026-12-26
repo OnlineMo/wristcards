@@ -195,16 +195,16 @@ internal fun RoundButtonSizeScreen() = BarStepScreen(
     set = { s, v -> s.copy(roundButtonSize = v) },
 )
 
-/** How far the round buttons are raised above the lowest place the edge allows, as far as their size leaves room. */
+/** How far the round buttons are away from the edge, as far as their size leaves room. */
 @Composable
-internal fun RoundButtonPositionScreen() = BarStepScreen(
-    title = R.string.set_round_position,
-    value = R.string.tap_extra_value,
-    less = R.string.bar_lower,
-    more = R.string.bar_higher,
-    range = { display -> display.roundButtonRaises(gradeButtons.size, fittedRoundButtons(display).size) },
-    get = { s, display -> s.fittedRoundButtons(display).raise },
-    set = { s, v -> s.copy(roundButtonRaise = v) },
+internal fun RoundButtonDistanceScreen() = BarStepScreen(
+    title = R.string.set_round_distance,
+    value = R.string.bar_height_value,
+    less = R.string.size_smaller,
+    more = R.string.size_larger,
+    range = { display -> display.roundButtonDistances(gradeButtons.size, fittedRoundButtons(display).size) },
+    get = { s, display -> s.fittedRoundButtons(display).distance },
+    set = { s, v -> s.copy(roundButtonDistance = v) },
 )
 
 /** [GradeTapExtraScreen] for the round buttons. */

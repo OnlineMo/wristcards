@@ -36,8 +36,11 @@ internal val GRADE_TAP_EXTRAS = 0..24
 /** Size of the round rating buttons in dp, see [AppSettings.roundButtonSize]. The display may not have room for the largest. */
 internal val ROUND_BUTTON_SIZES = 32..60
 
-/** How many dp the round rating buttons can be raised, see [AppSettings.roundButtonRaise]. */
-internal val ROUND_BUTTON_RAISES = 0..40
+/**
+ * Distance of the round rating buttons to the edge in dp, see [AppSettings.roundButtonDistance]. At least 2, which on a
+ * round display is more than [GRADE_CONTENT_REACH] asks for.
+ */
+internal val ROUND_BUTTON_DISTANCES = 2..24
 
 enum class MediaMode { ALL, NONE }
 
@@ -67,8 +70,8 @@ data class AppSettings(
     val gradeStyle: GradeStyle = GradeStyle.BAR,
     // Width of a round button in dp, within ROUND_BUTTON_SIZES; what fits is decided by fitRoundButtons
     val roundButtonSize: Int = 40,
-    // How many dp higher than at the edge the round buttons sit, within ROUND_BUTTON_RAISES
-    val roundButtonRaise: Int = 6,
+    // How many dp the round buttons are away from the edge, within ROUND_BUTTON_DISTANCES
+    val roundButtonDistance: Int = 4,
     // As gradeTapExtra, for the round buttons: the gaps between them take taps, and with 40 dp they get Wear's 48 dp
     val roundButtonTapExtra: Int = 4,
     // Words (Again/Hard/Good/Easy) on the buttons; off = only times or symbols
@@ -162,7 +165,7 @@ internal fun writeSettings(p: SharedPreferences, s: AppSettings) {
         .putInt("gradeTapExtra", s.gradeTapExtra)
         .putString("gradeStyle", s.gradeStyle.name)
         .putInt("roundButtonSize", s.roundButtonSize)
-        .putInt("roundButtonRaise", s.roundButtonRaise)
+        .putInt("roundButtonDistance", s.roundButtonDistance)
         .putInt("roundButtonTapExtra", s.roundButtonTapExtra)
         // Replaced by gradeButtons, see parseGradeButtons.
         .remove("twoButtons")
@@ -223,7 +226,7 @@ internal fun readSettings(p: SharedPreferences): AppSettings {
         gradeTapExtra = p.getInt("gradeTapExtra", d.gradeTapExtra).coerceIn(GRADE_TAP_EXTRAS),
         gradeStyle = enum("gradeStyle", d.gradeStyle, GradeStyle.entries.toTypedArray()),
         roundButtonSize = p.getInt("roundButtonSize", d.roundButtonSize).coerceIn(ROUND_BUTTON_SIZES),
-        roundButtonRaise = p.getInt("roundButtonRaise", d.roundButtonRaise).coerceIn(ROUND_BUTTON_RAISES),
+        roundButtonDistance = p.getInt("roundButtonDistance", d.roundButtonDistance).coerceIn(ROUND_BUTTON_DISTANCES),
         roundButtonTapExtra = p.getInt("roundButtonTapExtra", d.roundButtonTapExtra).coerceIn(GRADE_TAP_EXTRAS),
         showButtonLabels = p.getBoolean("showButtonLabels", d.showButtonLabels),
         showIntervals = p.getBoolean("showIntervals", d.showIntervals),
@@ -289,7 +292,7 @@ internal fun AppSettings.withDebugExtras(
     tapExtra: Int? = null,
     round: Boolean? = null,
     roundSize: Int? = null,
-    roundRaise: Int? = null,
+    roundDistance: Int? = null,
     roundTapExtra: Int? = null,
 ): AppSettings = copy(
     gradeBarHeight = height?.coerceIn(GRADE_BAR_HEIGHTS) ?: gradeBarHeight,
@@ -300,7 +303,7 @@ internal fun AppSettings.withDebugExtras(
         false -> GradeStyle.BAR
     },
     roundButtonSize = roundSize?.coerceIn(ROUND_BUTTON_SIZES) ?: roundButtonSize,
-    roundButtonRaise = roundRaise?.coerceIn(ROUND_BUTTON_RAISES) ?: roundButtonRaise,
+    roundButtonDistance = roundDistance?.coerceIn(ROUND_BUTTON_DISTANCES) ?: roundButtonDistance,
     roundButtonTapExtra = roundTapExtra?.coerceIn(GRADE_TAP_EXTRAS) ?: roundButtonTapExtra,
     gradeButtons = buttons?.let { parseGradeButtons(it) } ?: gradeButtons,
     swipeLeft = if (swipes == false) SwipeAction.NONE else swipeLeft,

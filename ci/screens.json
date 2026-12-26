@@ -593,7 +593,7 @@
       "group": "settings",
       "route": "settings/page/RATING",
       "extras": "--ez roundButtons true",
-      "expect": "^Button position$",
+      "expect": "^Distance to edge$",
       "steps": [
         [
           "swipe",
@@ -645,19 +645,19 @@
       "steps": []
     },
     {
-      "name": "round position lowest",
+      "name": "round distance smallest",
       "group": "settings",
-      "route": "settings/page/ROUNDPOSITION",
-      "extras": "--ez roundButtons true --ei roundRaise 0",
-      "expect": "^.0 dp$",
+      "route": "settings/page/ROUNDDISTANCE",
+      "extras": "--ez roundButtons true --ei roundDistance 2",
+      "expect": "^2 dp$",
       "steps": []
     },
     {
-      "name": "round position highest",
+      "name": "round distance largest",
       "group": "settings",
-      "route": "settings/page/ROUNDPOSITION",
-      "extras": "--ez roundButtons true --ei roundRaise 40",
-      "expect": "^.\\d+ dp$",
+      "route": "settings/page/ROUNDDISTANCE",
+      "extras": "--ez roundButtons true --ei roundDistance 24",
+      "expect": "^\\d+ dp$",
       "steps": []
     },
     {
@@ -1011,10 +1011,10 @@
       ]
     },
     {
-      "name": "answer round buttons raised",
+      "name": "answer round buttons far from edge",
       "group": "study",
       "deck": "Physics",
-      "extras": "--ez roundButtons true --ei roundRaise 40",
+      "extras": "--ez roundButtons true --ei roundDistance 24",
       "expect": "^Good, ",
       "steps": [
         [

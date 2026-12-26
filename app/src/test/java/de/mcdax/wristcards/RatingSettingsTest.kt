@@ -79,8 +79,8 @@ class RatingSettingsTest {
         assertEquals(emptyList<Grade>(), s.withDebugExtras(null, "none", null).gradeButtons)
         assertFalse(s.withDebugExtras(null, "none", false).canRate)
         assertTrue(s.withDebugExtras(null, "none", true).canRate)
-        val round = s.withDebugExtras(null, null, null, round = true, roundSize = 44, roundRaise = 99, roundTapExtra = 0)
-        assertEquals(s.copy(gradeStyle = GradeStyle.ROUND, roundButtonSize = 44, roundButtonRaise = 40, roundButtonTapExtra = 0), round)
+        val round = s.withDebugExtras(null, null, null, round = true, roundSize = 44, roundDistance = 99, roundTapExtra = 0)
+        assertEquals(s.copy(gradeStyle = GradeStyle.ROUND, roundButtonSize = 44, roundButtonDistance = 24, roundButtonTapExtra = 0), round)
         assertEquals(GradeStyle.BAR, round.withDebugExtras(null, null, null, round = false).gradeStyle)
     }
 }

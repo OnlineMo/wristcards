@@ -53,7 +53,7 @@
     <string name="set_round_size">Dimensione pulsanti</string>
     <string name="size_smaller">Più piccola</string>
     <string name="size_larger">Più grande</string>
-    <string name="set_round_position">Posizione pulsanti</string>
+    <string name="set_round_distance">Distanza dal bordo</string>
     <string name="buttons_order_hint">Attivali nell\'ordine che vuoi, da sinistra a destra.</string>
     <string name="buttons_position">Posizione %1$d</string>
     <string name="buttons_all_off">Disattiva tutti</string>

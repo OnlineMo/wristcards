@@ -37,7 +37,7 @@ class DebugRouteTest {
     }
 
     @Test fun `the rating buttons' pages lie below the rating page`() {
-        for (page in listOf("BUTTONS", "HEIGHT", "TAPAREA", "STYLE", "ROUNDSIZE", "ROUNDPOSITION", "ROUNDTAPAREA")) {
+        for (page in listOf("BUTTONS", "HEIGHT", "TAPAREA", "STYLE", "ROUNDSIZE", "ROUNDDISTANCE", "ROUNDTAPAREA")) {
             assertEquals(
                 listOf("settings", "settings/page/RATING", "settings/page/$page"),
                 debugBackStack("settings/page/$page", settingsPageNames, settingsPageParents),

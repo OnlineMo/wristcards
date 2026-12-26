@@ -80,16 +80,16 @@ SCREENS = [
     {"name": "answer", "deck": "Physics", "steps": [["tap", 0.5, 0.4]]},
     {"name": "answer thin bar", "deck": "Physics", "extras": "--ei barHeight 24", "steps": [["tap", 0.5, 0.4]]},
     {"name": "answer thick bar", "deck": "Physics", "extras": "--ei barHeight 46", "steps": [["tap", 0.5, 0.4]]},
-    # The round buttons, where they come closest to the edge: lowest and largest, and their drawn tap area.
+    # The round buttons, where they come closest to the edge: nearest to it and largest, and their drawn tap area.
     round_settings("button style", "^Button style$"),
-    round_settings("round button size", "^Button size$", "--ei roundSize 60 --ei roundRaise 0"),
-    round_settings("round button position", "^Button position$", "--ei roundRaise 0"),
-    round_settings("round tap area", "^Tap area$", "--ei roundSize 60 --ei roundRaise 0 --ei roundTapExtra 24"),
-    round_settings("round tap area, small buttons", "^Tap area$", "--ei roundSize 32 --ei roundRaise 0 --ei roundTapExtra 24"),
+    round_settings("round button size", "^Button size$", "--ei roundSize 60 --ei roundDistance 2"),
+    round_settings("round button distance", "^Distance to edge$", "--ei roundDistance 2"),
+    round_settings("round tap area", "^Tap area$", "--ei roundSize 60 --ei roundDistance 2 --ei roundTapExtra 24"),
+    round_settings("round tap area, small buttons", "^Tap area$", "--ei roundSize 32 --ei roundDistance 2 --ei roundTapExtra 24"),
     round_answer("round buttons"),
-    round_answer("small round buttons", "--ei roundSize 32 --ei roundRaise 0"),
-    round_answer("largest round buttons", "--ei roundSize 60 --ei roundRaise 0"),
-    round_answer("two round buttons", "--ei roundSize 60 --ei roundRaise 0 --es gradeButtons AGAIN,GOOD"),
+    round_answer("small round buttons", "--ei roundSize 32 --ei roundDistance 2"),
+    round_answer("largest round buttons", "--ei roundSize 60 --ei roundDistance 2"),
+    round_answer("two round buttons", "--ei roundSize 60 --ei roundDistance 2 --es gradeButtons AGAIN,GOOD"),
     # Intro tips (ci/tips.py): text, arrows and rings must stay inside the display too.
     # "shows": the tip's first line, so a screen without its tip fails instead of passing as an empty check.
     {"name": "tip deck list", "tips": ["decks"], "hints_seen": True, "steps": [], "shows": r"^Tap a deck to study"},

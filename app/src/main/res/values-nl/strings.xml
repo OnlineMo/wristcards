@@ -53,7 +53,7 @@
     <string name="set_round_size">Knopgrootte</string>
     <string name="size_smaller">Kleiner</string>
     <string name="size_larger">Groter</string>
-    <string name="set_round_position">Knoppositie</string>
+    <string name="set_round_distance">Afstand tot rand</string>
     <string name="buttons_order_hint">Zet ze aan in de gewenste volgorde, van links naar rechts.</string>
     <string name="buttons_position">Positie %1$d</string>
     <string name="buttons_all_off">Alles uit</string>

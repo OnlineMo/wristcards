@@ -12,7 +12,7 @@ import org.junit.Test
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** The round rating buttons: every combination of size, position, tap area and number, on every kind of display. */
+/** The round rating buttons: every combination of size, distance to the edge, tap area and number, on every kind of display. */
 class RoundButtonsTest {
     private val displays = listOf(192, 204, 213, 225, 227, 240).map { GradeDisplay(it, it, round = true) } +
         listOf(180 to 180, 192 to 192, 201 to 238, 227 to 227, 240 to 240).map { (w, h) -> GradeDisplay(w, h, round = false) }
@@ -22,7 +22,7 @@ class RoundButtonsTest {
 
     /** Everything that can be set with [count] buttons, as it ends up on this display, each result once. */
     private fun GradeDisplay.all(count: Int, tapExtra: Int = 0) = ROUND_BUTTON_SIZES.flatMap { size ->
-        ROUND_BUTTON_RAISES.map { raise -> fitRoundButtons(count, size, raise, tapExtra) }
+        ROUND_BUTTON_DISTANCES.map { distance -> fitRoundButtons(count, size, distance, tapExtra) }
     }.distinct()
 
     private fun each(tapExtra: Int = 0, check: (GradeDisplay, RoundButtonsSpec, RoundButtonsGeometry) -> Unit) {
@@ -31,8 +31,8 @@ class RoundButtonsTest {
 
     /** A few of them for checks that look at many points. */
     private fun some(tapExtra: Int, check: (GradeDisplay, RoundButtonsSpec, RoundButtonsGeometry) -> Unit) {
-        for (d in displays) for (count in 1..4) for (size in listOf(32, 40, 60)) for (raise in listOf(0, 6, 40)) {
-            val spec = d.fitRoundButtons(count, size, raise, tapExtra)
+        for (d in displays) for (count in 1..4) for (size in listOf(32, 40, 60)) for (distance in listOf(2, 4, 24)) {
+            val spec = d.fitRoundButtons(count, size, distance, tapExtra)
             check(d, spec, spec.on(d))
         }
     }
@@ -77,31 +77,36 @@ class RoundButtonsTest {
         assertTrue("$d $spec: $fade", fade.top >= top + 8 && fade.solid <= top + 0.01f && fade.top >= fade.solid + 20)
     }
 
-    @Test fun `every step of size and position within its range shows`() {
+    @Test fun `every step of size and distance within its range shows`() {
         for (d in displays) for (count in 1..4) {
             val sizes = d.roundButtonSizes(count)
             assertEquals("$d $count", 32, sizes.first)
             assertTrue("$d $count: $sizes", sizes.last >= 40)
             for (size in sizes) {
-                val raises = d.roundButtonRaises(count, size)
-                val specs = raises.map { d.fitRoundButtons(count, size, it, 0) }
-                assertEquals("$d $count", raises.map { size to it }, specs.map { it.size to it.raise })
-                val lowest = specs.map { spec -> spec.on(d).centres().maxOf { it.y } }
-                // The lowest button by exactly a dp, and none of the others sinks.
-                lowest.zipWithNext { a, b -> assertEquals("$d $count $size", 1f, a - b, 0.01f) }
+                val distances = d.roundButtonDistances(count, size)
+                assertEquals("$d $count $size", 2, distances.first)
+                val specs = distances.map { d.fitRoundButtons(count, size, it, 0) }
+                assertEquals("$d $count", distances.map { size to it }, specs.map { it.size to it.distance })
                 specs.map { it.top(d.width, d.height) }.zipWithNext { a, b -> assertTrue("$d $count $size", b > a) }
             }
         }
     }
 
-    @Test fun `what does not fit becomes the largest and highest that fits`() {
+    @Test fun `every button is as far from the edge as set, on round displays the outer ones too`() = each { d, spec, buttons ->
+        for (c in buttons.centres()) {
+            val toEdge = if (d.round) d.width / 2f - (c - Offset(d.width / 2f, d.height / 2f)).getDistance() else d.height - c.y
+            assertEquals("$d $spec at $c", spec.distance + spec.size / 2f, toEdge, 0.01f)
+        }
+    }
+
+    @Test fun `what does not fit becomes the largest that fits`() {
         val d = GradeDisplay(192, 192, round = true)
         val four = d.fitRoundButtons(4, 60, 40, 4)
         assertEquals(d.roundButtonSizes(4).last, four.size)
-        assertEquals(d.roundButtonRaises(4, four.size).last, four.raise)
-        assertTrue("$four", four.size in 40..59 && four.raise < 40)
+        assertEquals(d.roundButtonDistances(4, four.size).last, four.distance)
+        assertTrue("$four", four.size in 40..59 && four.distance < 24)
         // One button alone has room for the largest.
-        assertEquals(60, d.fitRoundButtons(1, 60, 0, 4).size)
+        assertEquals(60, d.fitRoundButtons(1, 60, 2, 4).size)
         // Not a watch anyone wears, but nothing may break on it either.
         val tiny = GradeDisplay(100, 100, round = true).fitRoundButtons(4, 40, 6, 0)
         assertTrue("$tiny", tiny.size in 1..31)
@@ -111,7 +116,7 @@ class RoundButtonsTest {
         val s = AppSettings(gradeStyle = GradeStyle.ROUND)
         for (d in displays) {
             val spec = s.gradeSpec(d)
-            assertEquals(RoundButtonsSpec(4, 40, 6, d.round, 4), spec)
+            assertEquals(RoundButtonsSpec(4, 40, 4, d.round, 4), spec)
             assertTrue("$d: ${spec.top(d.width, d.height)}", spec.top(d.width, d.height) <= 74)
         }
         assertEquals(48, s.roundButtonSize + 2 * s.roundButtonTapExtra)
@@ -229,7 +234,7 @@ class RoundButtonsTest {
 
     @Test fun `the style decides which of the two is shown, each with its own values`() {
         val d = GradeDisplay(192, 192, round = true)
-        val s = AppSettings(gradeBarHeight = 30, gradeTapExtra = 9, roundButtonSize = 36, roundButtonRaise = 3, roundButtonTapExtra = 7)
+        val s = AppSettings(gradeBarHeight = 30, gradeTapExtra = 9, roundButtonSize = 36, roundButtonDistance = 3, roundButtonTapExtra = 7)
         assertEquals(GradeBarSpec(4, 30, true, 9), s.gradeSpec(d))
         assertEquals(RoundButtonsSpec(4, 36, 3, true, 7), s.copy(gradeStyle = GradeStyle.ROUND).gradeSpec(d))
         assertEquals(gradeBarTop(192, GradeBarSpec(4, 30, true)), s.gradeSpec(d).top(192, 192), 0f)
