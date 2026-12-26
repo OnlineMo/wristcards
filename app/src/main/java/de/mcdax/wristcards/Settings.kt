@@ -36,11 +36,8 @@ internal val GRADE_TAP_EXTRAS = 0..24
 /** Size of the round rating buttons in dp, see [AppSettings.roundButtonSize]. The display may not have room for the largest. */
 internal val ROUND_BUTTON_SIZES = 32..60
 
-/**
- * Distance of the round rating buttons to the edge in dp, see [AppSettings.roundButtonDistance]. At least 2, which on a
- * round display is more than [GRADE_CONTENT_REACH] asks for.
- */
-internal val ROUND_BUTTON_DISTANCES = 2..24
+/** Distance of the round rating buttons to the edge in dp, see [AppSettings.roundButtonDistance]. At 0 they touch it. */
+internal val ROUND_BUTTON_DISTANCES = 0..24
 
 enum class MediaMode { ALL, NONE }
 

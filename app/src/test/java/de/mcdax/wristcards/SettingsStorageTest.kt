@@ -25,7 +25,7 @@ class SettingsStorageTest {
 
     @Test fun `an unknown style and values out of range are put right`() {
         val s = readSettings(MapPreferences("gradeStyle" to "SQUARE", "roundButtonSize" to 999, "roundButtonDistance" to -5, "roundButtonTapExtra" to 99))
-        assertEquals(AppSettings(roundButtonSize = 60, roundButtonDistance = 2, roundButtonTapExtra = 24), s)
+        assertEquals(AppSettings(roundButtonSize = 60, roundButtonDistance = 0, roundButtonTapExtra = 24), s)
     }
 }
 

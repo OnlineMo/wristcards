@@ -1036,7 +1036,7 @@ def round_nodes_apart():
     # The same for the round buttons: the smallest are closest together, most of all far from the edge, the largest reach
     # furthest up, and the largest tap area must not make the rectangles grow into each other.
     try:
-        for size, distance in ((32, 2), (60, 2), (32, 24)):
+        for size, distance in ((32, 0), (60, 0), (32, 24)):
             expect_nodes_apart(f'{ROUND_STYLE}<int name="roundButtonSize" value="{size}" />'
                                f'<int name="roundButtonDistance" value="{distance}" />'
                                '<int name="roundButtonTapExtra" value="24" />')

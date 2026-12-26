@@ -13,7 +13,8 @@ whose panel is a little smaller relative to the layout than the emulator's).
 Exception: the rating bar's plain surface may run through that band up to the edge of the display (surface());
 labels and lines on it may not, and nothing may be drawn beyond the edge.
 Screens with the round rating buttons ("round_buttons") are checked without that exception and down to the lowest
-row: those buttons lie below the band of rows that counts elsewhere, and nothing of them may reach the edge.
+row: those buttons lie below the band of rows that counts elsewhere. Where they are set to touch the edge
+("at_edge"), they may use the safety band too, but only in the lower half and never beyond the edge itself.
 Only the band of rows within BAND of the radius around the centre counts: at the top and bottom, list content
 scrolls in and out through the edge, which every scrolling list does and the review accepts. What Play
 rejected were items cut off at the sides (an item at about half the radius above the centre poking out right).
@@ -42,14 +43,14 @@ TO_SETTINGS = [["swipe", 0.5, 0.85, 0.5, 0.2, 1500]] * 4 + [["tap_text", "Settin
 ROUND_BUTTONS = "--ez roundButtons true"
 
 
-def round_settings(name, row, extras=""):
+def round_settings(name, row, extras="", at_edge=False):
     """A page of the round buttons' settings, opened by tapping `row` on the rating page."""
-    return {"name": f"settings {name}", "round_buttons": True, "extras": f"{ROUND_BUTTONS} {extras}".strip(),
+    return {"name": f"settings {name}", "round_buttons": True, "at_edge": at_edge, "extras": f"{ROUND_BUTTONS} {extras}".strip(),
             "steps": TO_SETTINGS + [["tap_text", "^Rating$"], ["tap_text", row]], "shows": r"^Good, "}
 
 
-def round_answer(name, extras=""):
-    return {"name": f"answer {name}", "round_buttons": True, "deck": "Physics",
+def round_answer(name, extras="", at_edge=False):
+    return {"name": f"answer {name}", "round_buttons": True, "at_edge": at_edge, "deck": "Physics",
             "extras": f"{ROUND_BUTTONS} {extras}".strip(), "steps": [["tap", 0.5, 0.4]], "shows": r"^Good, "}
 
 
@@ -80,15 +81,16 @@ SCREENS = [
     {"name": "answer", "deck": "Physics", "steps": [["tap", 0.5, 0.4]]},
     {"name": "answer thin bar", "deck": "Physics", "extras": "--ei barHeight 24", "steps": [["tap", 0.5, 0.4]]},
     {"name": "answer thick bar", "deck": "Physics", "extras": "--ei barHeight 46", "steps": [["tap", 0.5, 0.4]]},
-    # The round buttons, where they come closest to the edge: nearest to it and largest, and their drawn tap area.
+    # The round buttons, also where they touch the edge (the largest always do), and their drawn tap area.
     round_settings("button style", "^Button style$"),
-    round_settings("round button size", "^Button size$", "--ei roundSize 60 --ei roundDistance 2"),
-    round_settings("round button distance", "^Distance to edge$", "--ei roundDistance 2"),
-    round_settings("round tap area", "^Tap area$", "--ei roundSize 60 --ei roundDistance 2 --ei roundTapExtra 24"),
+    round_settings("round button size", "^Button size$", "--ei roundSize 60 --ei roundDistance 0", at_edge=True),
+    round_settings("round button distance", "^Distance to edge$", "--ei roundDistance 0", at_edge=True),
+    round_settings("round tap area", "^Tap area$", "--ei roundSize 60 --ei roundDistance 0 --ei roundTapExtra 24", at_edge=True),
     round_settings("round tap area, small buttons", "^Tap area$", "--ei roundSize 32 --ei roundDistance 2 --ei roundTapExtra 24"),
     round_answer("round buttons"),
     round_answer("small round buttons", "--ei roundSize 32 --ei roundDistance 2"),
-    round_answer("largest round buttons", "--ei roundSize 60 --ei roundDistance 2"),
+    round_answer("round buttons at the edge", "--ei roundDistance 0", at_edge=True),
+    round_answer("largest round buttons", "--ei roundSize 60 --ei roundDistance 0", at_edge=True),
     round_answer("two round buttons", "--ei roundSize 60 --ei roundDistance 2 --es gradeButtons AGAIN,GOOD"),
     # Intro tips (ci/tips.py): text, arrows and rings must stay inside the display too.
     # "shows": the tip's first line, so a screen without its tip fails instead of passing as an empty check.
@@ -138,9 +140,10 @@ def surface(px, x, y, cx, cy, radius, bg):
     return all(min(a, b) - TOLERANCE <= c <= max(a, b) + TOLERANCE for c, a, b in zip(px[x, y], inner, bg))
 
 
-def outside(img, round_buttons=False):
+def outside(img, round_buttons=False, at_edge=False):
     """Pixels outside the (shrunk) display circle that differ from the background, except surface(). With
-    `round_buttons` without that exception, and in all rows from the usual ones down to the bottom."""
+    `round_buttons` without that exception, and in all rows from the usual ones down to the bottom; with `at_edge`
+    the circle is not shrunk in the lower half (one pixel more for the smoothed edge)."""
     img = img.convert("RGB")
     w, h = img.size
     cx, cy, r = (w - 1) / 2, (h - 1) / 2, min(w, h) / 2 * (1 - MARGIN)
@@ -151,7 +154,8 @@ def outside(img, round_buttons=False):
         dy = y - cy
         if dy < -BAND * r or (dy > BAND * r and not round_buttons):
             continue
-        half = math.sqrt(max(0, r * r - dy * dy))
+        reach = min(w, h) / 2 + 1 if at_edge and dy > 0 else r
+        half = math.sqrt(max(0, reach * reach - dy * dy))
         xs = [x for x in range(w) if abs(x - cx) > half]
         for x in xs:
             p = px[x, y]
@@ -213,7 +217,7 @@ def main():
                         break  # end of the list: the last swipe moved nothing
                     previous = png
                     img = Image.open(io.BytesIO(png))
-                    bad = outside(img, screen.get("round_buttons", False))
+                    bad = outside(img, screen.get("round_buttons", False), screen.get("at_edge", False))
                     checked += 1
                     if len(bad) >= MIN_PIXELS:
                         worst = max(worst, len(bad))

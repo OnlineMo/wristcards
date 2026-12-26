@@ -31,7 +31,7 @@ class RoundButtonsTest {
 
     /** A few of them for checks that look at many points. */
     private fun some(tapExtra: Int, check: (GradeDisplay, RoundButtonsSpec, RoundButtonsGeometry) -> Unit) {
-        for (d in displays) for (count in 1..4) for (size in listOf(32, 40, 60)) for (distance in listOf(2, 4, 24)) {
+        for (d in displays) for (count in 1..4) for (size in listOf(32, 40, 60)) for (distance in listOf(0, 4, 24)) {
             val spec = d.fitRoundButtons(count, size, distance, tapExtra)
             check(d, spec, spec.on(d))
         }
@@ -49,9 +49,9 @@ class RoundButtonsTest {
         centres.forEachIndexed { i, c ->
             val name = "$d $spec button $i at $c"
             if (d.round) {
-                assertTrue(name, (c - Offset(d.width / 2f, d.height / 2f)).getDistance() + r <= d.width / 2f * GRADE_CONTENT_REACH)
+                assertTrue(name, (c - Offset(d.width / 2f, d.height / 2f)).getDistance() + r <= d.width / 2f + 0.01f)
             } else {
-                assertTrue(name, c.x - r >= 1.9f && c.x + r <= d.width - 1.9f && c.y + r <= d.height - 1.9f)
+                assertTrue(name, c.x - r >= -0.02f && c.x + r <= d.width + 0.02f && c.y + r <= d.height + 0.01f)
             }
             for (other in centres.drop(i + 1)) assertTrue("$name, $other", (other - c).getDistance() >= spec.size + 3.9f)
         }
@@ -84,7 +84,7 @@ class RoundButtonsTest {
             assertTrue("$d $count: $sizes", sizes.last >= 40)
             for (size in sizes) {
                 val distances = d.roundButtonDistances(count, size)
-                assertEquals("$d $count $size", 2, distances.first)
+                assertEquals("$d $count $size", 0, distances.first)
                 val specs = distances.map { d.fitRoundButtons(count, size, it, 0) }
                 assertEquals("$d $count", distances.map { size to it }, specs.map { it.size to it.distance })
                 specs.map { it.top(d.width, d.height) }.zipWithNext { a, b -> assertTrue("$d $count $size", b > a) }
@@ -165,7 +165,8 @@ class RoundButtonsTest {
                 val reach = buttons.tapReach(i, angle.toFloat(), inset = 0f)
                 assertTrue(name, reach >= spec.size / 2f - 0.01f && reach <= spec.size / 2f + extra + 0.01f)
                 val inside = buttons.centre(i) + direction * (reach - 0.05f)
-                assertTrue(name, d.contains(inside))
+                // A button at the edge reaches past GRADE_CONTENT_REACH, up to the edge itself.
+                assertTrue(name, d.contains(inside, slack = d.width / 2f * (1 - GRADE_CONTENT_REACH)))
                 assertEquals(name, i, buttons.hit(inside.x, inside.y))
                 val outside = buttons.centre(i) + direction * (reach + 0.05f)
                 // At the edge there is nothing left to tap; the outline ends just inside it to stay visible.

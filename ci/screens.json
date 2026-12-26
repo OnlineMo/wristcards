@@ -648,8 +648,8 @@
       "name": "round distance smallest",
       "group": "settings",
       "route": "settings/page/ROUNDDISTANCE",
-      "extras": "--ez roundButtons true --ei roundDistance 2",
-      "expect": "^2 dp$",
+      "extras": "--ez roundButtons true --ei roundDistance 0",
+      "expect": "^0 dp$",
       "steps": []
     },
     {
@@ -1001,6 +1001,20 @@
       "group": "study",
       "deck": "Physics",
       "extras": "--ez roundButtons true --ei roundSize 60",
+      "expect": "^Good, ",
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ]
+      ]
+    },
+    {
+      "name": "answer round buttons at edge",
+      "group": "study",
+      "deck": "Physics",
+      "extras": "--ez roundButtons true --ei roundDistance 0",
       "expect": "^Good, ",
       "steps": [
         [

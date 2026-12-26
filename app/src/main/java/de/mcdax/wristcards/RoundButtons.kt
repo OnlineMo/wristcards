@@ -47,11 +47,11 @@ private fun centresInDp(count: Int, size: Int, distance: Int, width: Int, height
     count, size.toFloat(), distance.toFloat(), roundButtonGap(count), width.toFloat(), height.toFloat(), round,
 )
 
-/** Whether the buttons are clear of the sides and of the display's upper half. */
+/** Whether the buttons are whole on the display and clear of its upper half. */
 private fun GradeDisplay.fits(count: Int, size: Int, distance: Int): Boolean {
     val centres = centresInDp(count, size, distance, width, height, round)
     return centres.all {
-        it.y - size / 2f >= height / 2f + ROUND_BUTTON_HEADROOM && (round || it.x - size / 2f >= ROUND_BUTTON_DISTANCES.first - 0.01f)
+        it.y - size / 2f >= height / 2f + ROUND_BUTTON_HEADROOM && (round || it.x - size / 2f >= -0.01f)
     }
 }
 
@@ -139,15 +139,14 @@ internal class RoundButtonsGeometry(
     override fun centre(index: Int) = centres[index]
 
     /**
-     * Around the middle of the button, at least 48 dp high. As with the bar only as wide as the distance to the next
+     * Around the button, at least 48 dp high as far as the display reaches. As with the bar only as wide as the distance to the next
      * button allows; a little less, so that two of them don't overlap by a pixel once rounded.
      */
     override fun nodeBounds(index: Int): Rect {
         val c = centres[index]
         val gaps = listOfNotNull(centres.getOrNull(index - 1), centres.getOrNull(index + 1)).map { abs(it.x - c.x) }
         val halfWidth = minOf(minOf(nodeSize, gaps.minOrNull() ?: nodeSize) / 2 - 0.01f, c.x, width - c.x)
-        val halfHeight = minOf(nodeSize / 2, height - c.y)
-        return Rect(c.x - halfWidth, c.y - halfHeight, c.x + halfWidth, c.y + halfHeight)
+        return Rect(c.x - halfWidth, c.y - nodeSize / 2, c.x + halfWidth, minOf(c.y + nodeSize / 2, height))
     }
 
     override fun holds(index: Int, box: Rect, padding: Float) =
@@ -159,6 +158,7 @@ internal class RoundButtonsGeometry(
      * How far the taps for button [index] ([hit]) reach from its middle in the direction [angle] (degrees clockwise
      * from the right): the room around the button, ending halfway to the others and at the edge of the display. On a
      * round display [GRADE_CONTENT_REACH] counts as the edge; [inset] keeps a line along it on the display.
+     * A button closer to the edge than that belongs to its own area as a whole.
      */
     fun tapReach(index: Int, angle: Float, inset: Float): Float {
         val a = angle * PI.toFloat() / 180
@@ -179,7 +179,7 @@ internal class RoundButtonsGeometry(
                 if (direction.y > 0) (height - inset - c.y) / direction.y else if (direction.y < 0) (inset - c.y) / direction.y else Float.MAX_VALUE,
             )
         }
-        return (halfway + edge + (size / 2 + tapExtra)).min()
+        return (halfway + edge + (size / 2 + tapExtra)).min().coerceAtLeast(size / 2)
     }
 
     /** The whole area that takes taps for button [index]; the button itself is drawn over its middle. */
