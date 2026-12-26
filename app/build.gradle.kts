@@ -80,7 +80,7 @@ android {
         release {
             // R8 removes unused code and optimizes; on the weak watch the biggest lever for startup and jank.
             // Compose and Wear ship their baseline profiles, profileinstaller picks them up. The app's own rules
-            // are in src/main/baselineProfiles (baseline-prof.txt and startup-prof.txt).
+            // are in src/main/baselineProfiles/baseline-prof.txt.
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
