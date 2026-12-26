@@ -35,12 +35,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -141,6 +143,7 @@ private fun PreviewList(s: AppSettings, content: TransformingLazyColumnScope.() 
     val spec = gradeBarSpec(s)
     val pressed = rememberPressedGrade()
     val barHeight = gradeBarClearance(spec)
+    val opacity = 1f - s.gradeTransparency / 100f
     // The preview takes the taps on it, so none reaches a switch hidden behind the bar.
     Box(Modifier.fillMaxSize().gradeBarTaps(spec, enabled = true, pressed) {}) {
         SettingsList {
@@ -151,7 +154,7 @@ private fun PreviewList(s: AppSettings, content: TransformingLazyColumnScope.() 
         if (spec.count > 0) {
             Box(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(barHeight + 12.dp)
-                    .background(Brush.verticalGradient(0f to Color.Transparent, 0.3f to c.background.copy(alpha = 0.85f), 1f to c.background)),
+                    .background(Brush.verticalGradient(0f to Color.Transparent, 0.3f to c.background.copy(alpha = 0.85f * opacity), 1f to c.background.copy(alpha = opacity))),
             )
             PreviewBar(s, spec, pressed)
         }
@@ -220,8 +223,23 @@ internal fun RoundButtonTapExtraScreen() = BarStepScreen(
     showTapExtra = true,
 )
 
+/** How far the card shows through the buttons, with sample text behind them. */
+@Composable
+internal fun GradeTransparencyScreen() = BarStepScreen(
+    title = R.string.set_transparency,
+    value = R.string.transparency_value,
+    less = R.string.size_smaller,
+    more = R.string.size_larger,
+    range = { GRADE_TRANSPARENCIES },
+    get = { s, _ -> s.gradeTransparency },
+    set = { s, v -> s.withGradeTransparency(v) },
+    stepSize = 5,
+    showSampleText = true,
+)
+
 /**
- * A size of the rating buttons in dp: minus and plus or the crown, one dp at a time, above the buttons themselves.
+ * A size of the rating buttons in dp, or another number [stepSize] at a time: minus and plus or the crown, above the buttons
+ * themselves.
  * [range] and [get] give what the display has room for, so every step shows.
  */
 @Composable
@@ -234,6 +252,8 @@ private fun BarStepScreen(
     get: (AppSettings, GradeDisplay) -> Int,
     set: (AppSettings, Int) -> AppSettings,
     showTapExtra: Boolean = false,
+    stepSize: Int = 1,
+    showSampleText: Boolean = false,
 ) {
     val context = LocalContext.current
     val store = remember { SettingsStore.get(context) }
@@ -247,7 +267,7 @@ private fun BarStepScreen(
     LaunchedEffect(Unit) { focus.requestFocus() }
     val perStep = with(LocalDensity.current) { CROWN_STEP.toPx() }
     var turned by remember { mutableFloatStateOf(0f) }
-    fun step(steps: Int) = store.update { set(it, stepWithin(it.range(display), get(it, display), steps)) }
+    fun step(steps: Int) = store.update { set(it, stepWithin(it.range(display), get(it, display), steps * stepSize)) }
     val current = get(s, display)
     val allowed = s.range(display)
     Box(
@@ -262,6 +282,7 @@ private fun BarStepScreen(
             .focusRequester(focus)
             .focusable(),
     ) {
+        if (showSampleText) SampleText(spec, s.gradeTransparency, Modifier.align(Alignment.BottomCenter))
         BasicText(
             stringResource(title),
             style = MaterialTheme.typography.titleMedium.copy(color = c.text, textAlign = TextAlign.Center),
@@ -302,11 +323,24 @@ private fun StepButton(sign: String, description: String, enabled: Boolean, onCl
     }
 }
 
+/** Placeholder text in the lower half, fading out towards the buttons as a card's text does. */
+@Composable
+private fun SampleText(spec: GradeSpec, transparency: Int, modifier: Modifier) {
+    Text(
+        stringResource(R.string.sample_text),
+        color = LocalAnkiColors.current.text, fontSize = 14.sp, textAlign = TextAlign.Center, overflow = TextOverflow.Clip,
+        // Below the controls. Nothing to read, so screen readers pass it over.
+        modifier = modifier.fillMaxWidth(0.9f).height((gradeDisplay().height / 2 - 22).dp).clearAndSetSemantics {},
+    )
+    GradeFadeOut(spec, transparency, modifier)
+}
+
 /** The rating bar as on a card, with sample intervals. */
 @Composable
 private fun PreviewBar(s: AppSettings, spec: GradeSpec, pressed: MutableState<Int?>, showTapExtra: Boolean = false) {
     GradeBar(
         s.gradeButtons, spec, stringResource(R.string.sample_intervals).split(' '),
         showLabels = s.showButtonLabels, showIntervals = s.showIntervals, pressed = pressed, showTapExtra = showTapExtra,
+        transparency = s.gradeTransparency,
     )
 }

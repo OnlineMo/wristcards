@@ -54,6 +54,8 @@
     <string name="size_smaller">작게</string>
     <string name="size_larger">크게</string>
     <string name="set_round_distance">가장자리와의 간격</string>
+    <string name="set_transparency">투명도</string>
+    <string name="transparency_value">%1$d%%</string>
     <string name="buttons_order_hint">원하는 순서대로 켜세요. 왼쪽부터 놓입니다.</string>
     <string name="buttons_position">%1$d번째</string>
     <string name="buttons_all_off">모두 끄기</string>

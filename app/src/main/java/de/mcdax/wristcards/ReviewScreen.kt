@@ -618,12 +618,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
 
         val barShown = revealed && current != null && gradeBar.count > 0
         if (barShown) {
-            // Text fades out towards the buttons.
-            val fade = gradeBarFade(gradeBar)
-            Box(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(fade.top.dp)
-                    .background(Brush.verticalGradient(0f to Color.Transparent, 1f - fade.solid / fade.top to c.background.copy(alpha = 0.92f), 1f to c.background)),
-            )
+            GradeFadeOut(gradeBar, settings.gradeTransparency, Modifier.align(Alignment.BottomCenter))
         }
         // Indicates that the card continues (text under the buttons); above the fade, so it stays visible there.
         // Only if something is really out of sight; every card is minimally scrollable because of the minimum height.
@@ -634,7 +629,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
             GradeBar(
                 settings.gradeButtons, gradeBar, current.intervals,
                 showLabels = settings.showButtonLabels, showIntervals = settings.showIntervals,
-                pressed = pressedGrade, enabled = !session.busy,
+                pressed = pressedGrade, enabled = !session.busy, transparency = settings.gradeTransparency,
             ) { rateByButton(current, it) }
         }
         zoomed?.let { ZoomOverlay(it) { zoomed = null } }

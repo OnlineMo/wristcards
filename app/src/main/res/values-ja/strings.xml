@@ -54,6 +54,8 @@
     <string name="size_smaller">小さく</string>
     <string name="size_larger">大きく</string>
     <string name="set_round_distance">端からの距離</string>
+    <string name="set_transparency">透明度</string>
+    <string name="transparency_value">%1$d%%</string>
     <string name="buttons_order_hint">左から並べたい順にオンにしてください。</string>
     <string name="buttons_position">%1$d番目</string>
     <string name="buttons_all_off">すべてオフ</string>

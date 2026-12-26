@@ -54,6 +54,8 @@
     <string name="size_smaller">Más pequeño</string>
     <string name="size_larger">Más grande</string>
     <string name="set_round_distance">Distancia al borde</string>
+    <string name="set_transparency">Transparencia</string>
+    <string name="transparency_value">%1$d %%</string>
     <string name="buttons_order_hint">Actívalos en el orden que quieras, de izquierda a derecha.</string>
     <string name="buttons_position">Posición %1$d</string>
     <string name="buttons_all_off">Desactivar todos</string>

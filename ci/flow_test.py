@@ -1180,8 +1180,20 @@ def rating_bar_settings():
         tap(wait_for(r"^Smaller$", desc=True))
         wait_for(r"^\+1 dp$")
         expect_stored('name="gradeTapExtra" value="1"')
+        sh("input keyevent BACK")
+        set_transparency("gradeBarTransparency")
     finally:
         set_settings()
+
+
+def set_transparency(key):
+    """From the rating page: 5 % steps, up to 10 % and back to 5 %, stored under `key`."""
+    tap(scroll_to(r"^Transparency$"))
+    wait_for(r"^0%$")
+    for name, value in (("Larger", 5), ("Larger", 10), ("Smaller", 5)):
+        tap(wait_for(f"^{name}$", desc=True))
+        wait_for(f"^{value}%$")
+    expect_stored(f'name="{key}" value="5"')
 
 
 def round_button_settings():
@@ -1210,6 +1222,7 @@ def round_button_settings():
                 wait_for(rf"^{unit}{value} dp$")
             expect_stored(f'name="{key}" value="{first - 1}"')
             sh("input keyevent BACK")
+        set_transparency("roundButtonTransparency")
         # Back to the bar, from a fresh start: it has the height it had, and the round buttons keep their values.
         open_settings(r"^Rating$")
         tap(scroll_to(r"^Button style$"))
@@ -1218,7 +1231,8 @@ def round_button_settings():
         sh("input keyevent BACK")
         tap(scroll_to(r"^Button height$"))
         wait_for(r"^30 dp$")
-        for key, value in (("roundButtonSize", 39), ("roundButtonDistance", 3), ("roundButtonTapExtra", 3)):
+        for key, value in (("roundButtonSize", 39), ("roundButtonDistance", 3), ("roundButtonTapExtra", 3),
+                           ("gradeBarTransparency", 0), ("roundButtonTransparency", 5)):
             expect_stored(f'name="{key}" value="{value}"')
     finally:
         set_settings()

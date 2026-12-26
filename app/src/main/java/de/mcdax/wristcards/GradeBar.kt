@@ -2,8 +2,11 @@ package de.mcdax.wristcards
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
@@ -17,8 +20,11 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -358,6 +364,26 @@ internal fun gradeBarClearance(spec: GradeSpec): Dp = gradeDisplay().let { spec.
 @ReadOnlyComposable
 internal fun gradeBarFade(spec: GradeSpec): GradeFade = gradeDisplay().let { spec.fade(it.width, it.height) }
 
+/**
+ * Lets the card's text fade out towards the buttons, across the bottom of the display. With [transparency] in percent it
+ * fades less by as much, or nothing would be left to show through the buttons.
+ */
+@Composable
+internal fun GradeFadeOut(spec: GradeSpec, transparency: Int, modifier: Modifier = Modifier) {
+    val fade = gradeBarFade(spec)
+    val background = LocalAnkiColors.current.background
+    val opacity = 1f - transparency / 100f
+    Box(
+        modifier.fillMaxWidth().height(fade.top.dp).background(
+            Brush.verticalGradient(
+                0f to Color.Transparent,
+                1f - fade.solid / fade.top to background.copy(alpha = 0.92f * opacity),
+                1f to background.copy(alpha = opacity),
+            ),
+        ),
+    )
+}
+
 /** The button under the finger, shared by [gradeBarTaps] and [GradeBar]. */
 @Composable
 internal fun rememberPressedGrade(): MutableState<Int?> = remember { mutableStateOf(null) }
@@ -410,7 +436,8 @@ internal fun Modifier.gradeBarTaps(spec: GradeSpec, enabled: Boolean, pressed: M
  * interval below it.
  * Only draws and describes the buttons to screen readers; touches are taken by [gradeBarTaps] on the container.
  * [intervals] are in Anki's order (index = [Grade.ordinal]). [onRate] null: a preview. [showTapExtra] also draws the
- * otherwise invisible room around the buttons that takes taps (for its setting).
+ * otherwise invisible room around the buttons that takes taps (for its setting). [transparency] in percent lets the card
+ * show through the buttons; their words stay as they are, with a dark outline against the text behind them.
  */
 @Composable
 internal fun GradeBar(
@@ -422,13 +449,14 @@ internal fun GradeBar(
     pressed: MutableState<Int?>,
     enabled: Boolean = true,
     showTapExtra: Boolean = false,
+    transparency: Int = 0,
     onRate: ((Grade) -> Unit)? = null,
 ) {
     if (buttons.isEmpty()) return
     val c = LocalAnkiColors.current
     val scheme = MaterialTheme.colorScheme
     // "Again" is Material's error role; Hard, Good and Easy have no Material role and keep Anki's colours. The
-    // containers are opaque, so card text behind them does not show through.
+    // containers are opaque, so card text behind them shows through only as far as set.
     val hues = listOf(scheme.onErrorContainer, c.hard, c.good, c.easy)
     val containers = listOf(scheme.errorContainer) + hues.drop(1).map { tonalContainer(it, scheme.background) }
     val names = Grade.entries.map { stringResource(it.label) }
@@ -492,6 +520,8 @@ internal fun GradeBar(
                     fitted to Offset(box.center.x - fitted.size.width / 2f, box.top + box.height * BASELINE - fitted.firstBaseline)
                 }
             }
+            val opacity = 1f - transparency / 100f
+            val halo = if (transparency > 0) Stroke(4.dp.toPx(), join = StrokeJoin.Round) else null
             onDrawBehind {
                 extraPaths.forEachIndexed { i, path ->
                     val hue = hues[buttons[i].ordinal]
@@ -501,10 +531,13 @@ internal fun GradeBar(
                 paths.forEachIndexed { i, path ->
                     val ordinal = buttons[i].ordinal
                     // Disabled only for a moment while a rating is saved; dimming the words too would flicker.
-                    drawPath(path, if (enabled) containers[ordinal] else tonalContainer(hues[ordinal], scheme.background, TONAL_DISABLED_ALPHA))
+                    drawPath(path, if (enabled) containers[ordinal] else tonalContainer(hues[ordinal], scheme.background, TONAL_DISABLED_ALPHA), alpha = opacity)
                     if (pressed.value == i) drawPath(path, hues[ordinal].copy(alpha = 0.2f))
                 }
-                texts.forEach { (layout, topLeft) -> drawText(layout, topLeft = topLeft) }
+                // All outlines first, so that none of them cuts into a neighbouring line.
+                if (halo != null) texts.forEach { (layout, topLeft) -> drawText(layout, scheme.background, topLeft, drawStyle = halo) }
+                // Fill has to be named: a layout keeps the style it was last drawn with.
+                texts.forEach { (layout, topLeft) -> drawText(layout, topLeft = topLeft, drawStyle = Fill) }
             }
         },
     ) { measurables, constraints ->

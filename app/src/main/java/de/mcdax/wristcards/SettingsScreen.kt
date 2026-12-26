@@ -84,6 +84,7 @@ fun NavGraphBuilder.settingsGraph(nav: NavHostController, repo: AnkiRepository, 
             SettingsPage.ROUNDSIZE -> RoundButtonSizeScreen()
             SettingsPage.ROUNDDISTANCE -> RoundButtonDistanceScreen()
             SettingsPage.ROUNDTAPAREA -> RoundButtonTapExtraScreen()
+            SettingsPage.TRANSPARENCY -> GradeTransparencyScreen()
             else -> SettingsScreen(repo, page, onNavigate = { nav.navigate(it) })
         }
     }
@@ -166,11 +167,13 @@ private enum class SettingsPage(@StringRes val title: Int, @StringRes val summar
     ROUNDSIZE(R.string.set_round_size, R.string.page_rating_summary),
     ROUNDDISTANCE(R.string.set_round_distance, R.string.page_rating_summary),
     ROUNDTAPAREA(R.string.set_tap_extra, R.string.page_rating_summary),
+    TRANSPARENCY(R.string.set_transparency, R.string.page_rating_summary),
 }
 
 private val barPages = listOf(
     SettingsPage.BUTTONS, SettingsPage.HEIGHT, SettingsPage.TAPAREA,
     SettingsPage.STYLE, SettingsPage.ROUNDSIZE, SettingsPage.ROUNDDISTANCE, SettingsPage.ROUNDTAPAREA,
+    SettingsPage.TRANSPARENCY,
 )
 
 /** The pages reached from another submenu than the overview, with that submenu. */
@@ -255,6 +258,11 @@ private fun SettingsScreen(repo: AnkiRepository, page: SettingsPage?, onNavigate
                             }
                         }
                     }
+                    item {
+                        NavRow(R.string.set_transparency, stringResource(R.string.transparency_value, s.gradeTransparency)) {
+                            onNavigate("settings/page/${SettingsPage.TRANSPARENCY.name}")
+                        }
+                    }
                 }
                 item { Toggle(R.string.set_button_labels, s.showButtonLabels) { v -> store.update { it.copy(showButtonLabels = v) } } }
                 item { Toggle(R.string.set_intervals, s.showIntervals) { v -> store.update { it.copy(showIntervals = v) } } }
@@ -269,7 +277,8 @@ private fun SettingsScreen(repo: AnkiRepository, page: SettingsPage?, onNavigate
 
             // Screens of their own, see settingsGraph.
             SettingsPage.BUTTONS, SettingsPage.HEIGHT, SettingsPage.TAPAREA,
-            SettingsPage.STYLE, SettingsPage.ROUNDSIZE, SettingsPage.ROUNDDISTANCE, SettingsPage.ROUNDTAPAREA -> Unit
+            SettingsPage.STYLE, SettingsPage.ROUNDSIZE, SettingsPage.ROUNDDISTANCE, SettingsPage.ROUNDTAPAREA,
+            SettingsPage.TRANSPARENCY -> Unit
 
             SettingsPage.SOUND -> {
                 item { ChoiceRow(audioOutputChoice, s, onNavigate) }

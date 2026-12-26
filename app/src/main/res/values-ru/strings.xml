@@ -54,6 +54,8 @@
     <string name="size_smaller">Меньше</string>
     <string name="size_larger">Больше</string>
     <string name="set_round_distance">Отступ от края</string>
+    <string name="set_transparency">Прозрачность</string>
+    <string name="transparency_value">%1$d %%</string>
     <string name="buttons_order_hint">Включайте в нужном порядке, слева направо.</string>
     <string name="buttons_position">Позиция %1$d</string>
     <string name="buttons_all_off">Выключить все</string>

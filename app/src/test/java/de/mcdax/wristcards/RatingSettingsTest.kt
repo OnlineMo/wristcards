@@ -82,5 +82,18 @@ class RatingSettingsTest {
         val round = s.withDebugExtras(null, null, null, round = true, roundSize = 44, roundDistance = 99, roundTapExtra = 0)
         assertEquals(s.copy(gradeStyle = GradeStyle.ROUND, roundButtonSize = 44, roundButtonDistance = 24, roundButtonTapExtra = 0), round)
         assertEquals(GradeStyle.BAR, round.withDebugExtras(null, null, null, round = false).gradeStyle)
+        assertEquals(s.copy(gradeBarTransparency = 50), s.withDebugExtras(null, null, null, transparency = 50))
+        assertEquals(round.copy(roundButtonTransparency = 100), s.withDebugExtras(null, null, null, round = true, roundSize = 44, roundDistance = 99, roundTapExtra = 0, transparency = 999))
+    }
+
+    @Test fun `the transparency belongs to the chosen style and leaves the other one's alone`() {
+        val s = AppSettings(gradeBarTransparency = 20, roundButtonTransparency = 70)
+        assertEquals(20, s.gradeTransparency)
+        assertEquals(s.copy(gradeBarTransparency = 25), s.withGradeTransparency(25))
+        val round = s.copy(gradeStyle = GradeStyle.ROUND)
+        assertEquals(70, round.gradeTransparency)
+        assertEquals(round.copy(roundButtonTransparency = 75), round.withGradeTransparency(75))
+        assertEquals(100, stepWithin(GRADE_TRANSPARENCIES, 98, 5))
+        assertEquals(0, AppSettings().gradeTransparency)
     }
 }

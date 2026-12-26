@@ -54,6 +54,8 @@
     <string name="size_smaller">Daha küçük</string>
     <string name="size_larger">Daha büyük</string>
     <string name="set_round_distance">Kenara uzaklık</string>
+    <string name="set_transparency">Saydamlık</string>
+    <string name="transparency_value">%%%1$d</string>
     <string name="buttons_order_hint">İstediğiniz sırayla açın, soldan sağa dizilirler.</string>
     <string name="buttons_position">Konum %1$d</string>
     <string name="buttons_all_off">Tümünü kapat</string>
