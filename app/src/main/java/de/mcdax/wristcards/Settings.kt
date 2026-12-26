@@ -24,11 +24,20 @@ enum class SwipeAction { NONE, AGAIN, HARD, GOOD, EASY }
 /** The four ratings, in Anki's order: the ordinal is the index ReviewSession.rate and the intervals use. */
 enum class Grade { AGAIN, HARD, GOOD, EASY }
 
+/** The rating buttons as one bar along the edge of the display, or as separate round buttons. */
+enum class GradeStyle { BAR, ROUND }
+
 /** Height of the rating bar in dp, see [AppSettings.gradeBarHeight]. */
 internal val GRADE_BAR_HEIGHTS = 24..46
 
 /** Room above the rating bar that takes taps for its buttons, in dp, see [AppSettings.gradeTapExtra]. */
 internal val GRADE_TAP_EXTRAS = 0..24
+
+/** Size of the round rating buttons in dp, see [AppSettings.roundButtonSize]. The display may not have room for the largest. */
+internal val ROUND_BUTTON_SIZES = 32..60
+
+/** How many dp the round rating buttons can be raised, see [AppSettings.roundButtonRaise]. */
+internal val ROUND_BUTTON_RAISES = 0..40
 
 enum class MediaMode { ALL, NONE }
 
@@ -54,6 +63,14 @@ data class AppSettings(
     val gradeBarHeight: Int = 35,
     // How many dp around the bar as drawn taps still count for its buttons, within GRADE_TAP_EXTRAS
     val gradeTapExtra: Int = 0,
+    // Bar or round buttons. Each style keeps its own values, so trying out the other one loses nothing.
+    val gradeStyle: GradeStyle = GradeStyle.BAR,
+    // Width of a round button in dp, within ROUND_BUTTON_SIZES; what fits is decided by fitRoundButtons
+    val roundButtonSize: Int = 40,
+    // How many dp higher than at the edge the round buttons sit, within ROUND_BUTTON_RAISES
+    val roundButtonRaise: Int = 6,
+    // As gradeTapExtra, for the round buttons: the gaps between them take taps, and with 40 dp they get Wear's 48 dp
+    val roundButtonTapExtra: Int = 4,
     // Words (Again/Hard/Good/Easy) on the buttons; off = only times or symbols
     val showButtonLabels: Boolean = true,
     val showIntervals: Boolean = true,
@@ -108,7 +125,7 @@ class SettingsStore private constructor(context: Context) {
     }
 
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-    private val state = MutableStateFlow(read(prefs))
+    private val state = MutableStateFlow(readSettings(prefs))
 
     val flow: StateFlow<AppSettings> = state.asStateFlow()
     val current: AppSettings get() = state.value
@@ -117,7 +134,7 @@ class SettingsStore private constructor(context: Context) {
     fun update(change: (AppSettings) -> AppSettings) {
         val next = change(state.value)
         if (next == state.value) return
-        write(next)
+        writeSettings(prefs, next)
         state.value = next
     }
 
@@ -125,48 +142,52 @@ class SettingsStore private constructor(context: Context) {
     fun preview(change: (AppSettings) -> AppSettings) {
         state.value = change(state.value)
     }
-
-    private fun write(s: AppSettings) {
-        fun Set<Long>.str() = mapTo(HashSet()) { it.toString() }
-        prefs.edit()
-            .putString("fontSize", s.fontSize.name)
-            .putString("extraMode", s.extraMode.name)
-            .putString("audioMode", s.audioMode.name)
-            .putString("audioOutput", s.audioOutput.name)
-            .putBoolean("vibrateOnRate", s.vibrateOnRate)
-            .putBoolean("vibrateOnDeckDone", s.vibrateOnDeckDone)
-            .putString("swipeLeft", s.swipeLeft.name)
-            .putString("swipeRight", s.swipeRight.name)
-            .putInt("ratedNoteSeconds", s.ratedNoteSeconds)
-            .putString("doubleTap", s.doubleTap.name)
-            .putString("gradeButtons", s.gradeButtons.joinToString(",") { it.name })
-            .putInt("gradeBarHeight", s.gradeBarHeight)
-            .putInt("gradeTapExtra", s.gradeTapExtra)
-            // Replaced by gradeButtons, see parseGradeButtons.
-            .remove("twoButtons")
-            .putBoolean("showButtonLabels", s.showButtonLabels)
-            .putBoolean("showIntervals", s.showIntervals)
-            .putBoolean("showScrollbar", s.showScrollbar)
-            .putBoolean("showLegend", s.showLegend)
-            .putBoolean("keepScreenOn", s.keepScreenOn)
-            .putBoolean("lockOrientation", s.lockOrientation)
-            .putBoolean("hideStatusBar", s.hideStatusBar)
-            .putBoolean("syncOnOpen", s.syncOnOpen)
-            .putBoolean("syncOnDeckExit", s.syncOnDeckExit)
-            .putBoolean("backgroundSync", s.backgroundSync)
-            .putBoolean("cellularSync", s.cellularSync)
-            .putString("mediaMode", s.mediaMode.name)
-            .putBoolean("confirmExit", s.confirmExit)
-            .putBoolean("hideEmptyDecks", s.hideEmptyDecks)
-            .putStringSet("pinnedDecks", s.pinnedDecks.str())
-            .putStringSet("hiddenDecks", s.hiddenDecks.str())
-            .putBoolean("collapseSubdecks", s.collapseSubdecks)
-            .putStringSet("toggledDecks", s.toggledDecks.str())
-            .apply()
-    }
 }
 
-private fun read(p: SharedPreferences): AppSettings {
+internal fun writeSettings(p: SharedPreferences, s: AppSettings) {
+    fun Set<Long>.str() = mapTo(HashSet()) { it.toString() }
+    p.edit()
+        .putString("fontSize", s.fontSize.name)
+        .putString("extraMode", s.extraMode.name)
+        .putString("audioMode", s.audioMode.name)
+        .putString("audioOutput", s.audioOutput.name)
+        .putBoolean("vibrateOnRate", s.vibrateOnRate)
+        .putBoolean("vibrateOnDeckDone", s.vibrateOnDeckDone)
+        .putString("swipeLeft", s.swipeLeft.name)
+        .putString("swipeRight", s.swipeRight.name)
+        .putInt("ratedNoteSeconds", s.ratedNoteSeconds)
+        .putString("doubleTap", s.doubleTap.name)
+        .putString("gradeButtons", s.gradeButtons.joinToString(",") { it.name })
+        .putInt("gradeBarHeight", s.gradeBarHeight)
+        .putInt("gradeTapExtra", s.gradeTapExtra)
+        .putString("gradeStyle", s.gradeStyle.name)
+        .putInt("roundButtonSize", s.roundButtonSize)
+        .putInt("roundButtonRaise", s.roundButtonRaise)
+        .putInt("roundButtonTapExtra", s.roundButtonTapExtra)
+        // Replaced by gradeButtons, see parseGradeButtons.
+        .remove("twoButtons")
+        .putBoolean("showButtonLabels", s.showButtonLabels)
+        .putBoolean("showIntervals", s.showIntervals)
+        .putBoolean("showScrollbar", s.showScrollbar)
+        .putBoolean("showLegend", s.showLegend)
+        .putBoolean("keepScreenOn", s.keepScreenOn)
+        .putBoolean("lockOrientation", s.lockOrientation)
+        .putBoolean("hideStatusBar", s.hideStatusBar)
+        .putBoolean("syncOnOpen", s.syncOnOpen)
+        .putBoolean("syncOnDeckExit", s.syncOnDeckExit)
+        .putBoolean("backgroundSync", s.backgroundSync)
+        .putBoolean("cellularSync", s.cellularSync)
+        .putString("mediaMode", s.mediaMode.name)
+        .putBoolean("confirmExit", s.confirmExit)
+        .putBoolean("hideEmptyDecks", s.hideEmptyDecks)
+        .putStringSet("pinnedDecks", s.pinnedDecks.str())
+        .putStringSet("hiddenDecks", s.hiddenDecks.str())
+        .putBoolean("collapseSubdecks", s.collapseSubdecks)
+        .putStringSet("toggledDecks", s.toggledDecks.str())
+        .apply()
+}
+
+internal fun readSettings(p: SharedPreferences): AppSettings {
     val d = AppSettings()
     // Unknown values (e.g. after a rename) silently fall back to the default.
     fun <E : Enum<E>> enum(key: String, default: E, values: Array<E>) =
@@ -200,6 +221,10 @@ private fun read(p: SharedPreferences): AppSettings {
         gradeButtons = parseGradeButtons(p.getString("gradeButtons", null), twoButtons = p.getBoolean("twoButtons", false)),
         gradeBarHeight = p.getInt("gradeBarHeight", d.gradeBarHeight).coerceIn(GRADE_BAR_HEIGHTS),
         gradeTapExtra = p.getInt("gradeTapExtra", d.gradeTapExtra).coerceIn(GRADE_TAP_EXTRAS),
+        gradeStyle = enum("gradeStyle", d.gradeStyle, GradeStyle.entries.toTypedArray()),
+        roundButtonSize = p.getInt("roundButtonSize", d.roundButtonSize).coerceIn(ROUND_BUTTON_SIZES),
+        roundButtonRaise = p.getInt("roundButtonRaise", d.roundButtonRaise).coerceIn(ROUND_BUTTON_RAISES),
+        roundButtonTapExtra = p.getInt("roundButtonTapExtra", d.roundButtonTapExtra).coerceIn(GRADE_TAP_EXTRAS),
         showButtonLabels = p.getBoolean("showButtonLabels", d.showButtonLabels),
         showIntervals = p.getBoolean("showIntervals", d.showIntervals),
         showScrollbar = p.getBoolean("showScrollbar", d.showScrollbar),
@@ -254,11 +279,29 @@ internal fun crownSteps(turned: Float, perStep: Float): Pair<Int, Float> {
 
 /**
  * Settings of the debug extras for screenshots: [height] of the rating bar, [tapExtra] around it, [buttons] as stored (any other word, e.g.
- * "none", leaves no button), [swipes] false switches grading by swipe off. Null = as set.
+ * "none", leaves no button), [swipes] false switches grading by swipe off. [round] shows the round buttons (true) or
+ * the bar (false), with their size, raise and tap area. Null = as set.
  */
-internal fun AppSettings.withDebugExtras(height: Int?, buttons: String?, swipes: Boolean?, tapExtra: Int? = null): AppSettings = copy(
+internal fun AppSettings.withDebugExtras(
+    height: Int?,
+    buttons: String?,
+    swipes: Boolean?,
+    tapExtra: Int? = null,
+    round: Boolean? = null,
+    roundSize: Int? = null,
+    roundRaise: Int? = null,
+    roundTapExtra: Int? = null,
+): AppSettings = copy(
     gradeBarHeight = height?.coerceIn(GRADE_BAR_HEIGHTS) ?: gradeBarHeight,
     gradeTapExtra = tapExtra?.coerceIn(GRADE_TAP_EXTRAS) ?: gradeTapExtra,
+    gradeStyle = when (round) {
+        null -> gradeStyle
+        true -> GradeStyle.ROUND
+        false -> GradeStyle.BAR
+    },
+    roundButtonSize = roundSize?.coerceIn(ROUND_BUTTON_SIZES) ?: roundButtonSize,
+    roundButtonRaise = roundRaise?.coerceIn(ROUND_BUTTON_RAISES) ?: roundButtonRaise,
+    roundButtonTapExtra = roundTapExtra?.coerceIn(GRADE_TAP_EXTRAS) ?: roundButtonTapExtra,
     gradeButtons = buttons?.let { parseGradeButtons(it) } ?: gradeButtons,
     swipeLeft = if (swipes == false) SwipeAction.NONE else swipeLeft,
     swipeRight = if (swipes == false) SwipeAction.NONE else swipeRight,

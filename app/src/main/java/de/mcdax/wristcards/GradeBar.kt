@@ -73,16 +73,101 @@ internal const val GRADE_CONTENT_REACH = 0.985f
 private const val LABEL_PADDING = 1.5f
 
 /**
+ * What the rating buttons look like, apart from the display's size: the bar along the edge ([GradeBarSpec]) or separate
+ * round buttons ([RoundButtonsSpec]). Everything around them only knows this and [GradeGeometry].
+ */
+internal sealed interface GradeSpec {
+    val count: Int
+    val round: Boolean
+
+    /** The buttons on a display of [width] x [height] pixels. */
+    fun geometry(density: Density, width: Float, height: Float): GradeGeometry
+
+    /** Height in dp the buttons take at the bottom of a display of [width] x [height] dp. The card text keeps this much free. */
+    fun top(width: Int, height: Int): Float
+
+    /** How the card's text fades out towards the buttons on such a display. */
+    fun fade(width: Int, height: Int): GradeFade
+}
+
+/** Heights in dp above the bottom edge: up to [solid] text is hardly visible, from [top] on it is untouched. */
+internal data class GradeFade(val solid: Float, val top: Float)
+
+/** Height in dp of the fade above the buttons on upright displays; the text's last line ends above it. */
+internal const val FLAT_BAR_FADE = 20f
+
+/** Where the rating buttons are and which taps belong to them. Button 0 is always the leftmost. */
+internal abstract class GradeGeometry {
+    abstract val count: Int
+
+    /** The button a tap at ([x], [y]) belongs to, or null. */
+    abstract fun hit(x: Float, y: Float): Int?
+
+    /** Whether a tap at ([x], [y]) that [hit] gives to a button is on the button as drawn, not in the room around it. */
+    abstract fun drawnAt(x: Float, y: Float): Boolean
+
+    /** Middle of button [index] as drawn; its label is centred here. */
+    abstract fun centre(index: Int): Offset
+
+    /**
+     * Rectangle screen readers and UI tests see for button [index]. Its middle, where they tap, lies in the button as
+     * drawn, and no two of them overlap: a screen reader could pick the neighbouring rating.
+     */
+    abstract fun nodeBounds(index: Int): Rect
+
+    /** Whether [box] lies in button [index] as drawn, at least [padding] away from its edges. */
+    abstract fun holds(index: Int, box: Rect, padding: Float): Boolean
+
+    /** Outline of button [index]. */
+    abstract fun path(index: Int): Path
+
+    /** Outline of the room that takes taps for button [index] as well ([hit]), [inset] inside the display; empty if there is none. */
+    abstract fun tapExtraPath(index: Int, inset: Float): Path
+
+    /** All buttons as one shape. */
+    fun outline(): Path = Path().apply { for (i in 0 until count) addPath(path(i)) }
+
+    /** The boxes of a label's [lines] (sizes at full size), stacked and centred in button [index] at [scale]. */
+    fun labelBoxes(index: Int, lines: List<Size>, scale: Float): List<Rect> {
+        val c = centre(index)
+        var top = c.y - lines.sumOf { it.height.toDouble() }.toFloat() * scale / 2
+        return lines.map { line ->
+            val box = Rect(Offset(c.x - line.width * scale / 2, top), Size(line.width * scale, line.height * scale))
+            top = box.bottom
+            box
+        }
+    }
+
+    /** Largest scale up to 1 at which every one of [lines] stays inside button [index]. */
+    fun labelScale(index: Int, lines: List<Size>, padding: Float): Float {
+        var scale = 1f
+        while (scale > LABEL_MIN_SCALE && !labelBoxes(index, lines, scale).all { holds(index, it, padding) }) scale -= 0.01f
+        return scale
+    }
+}
+
+/**
  * What the bar looks like, apart from the display's size: [count] buttons, [height] dp from the edge inwards, and
  * [tapExtra] dp around them that take taps too: further inwards, and on a round display beyond the arc's two ends.
  */
-internal data class GradeBarSpec(val count: Int, val height: Int, val round: Boolean, val tapExtra: Int = 0)
+internal data class GradeBarSpec(
+    override val count: Int, val height: Int, override val round: Boolean, val tapExtra: Int = 0,
+) : GradeSpec {
+    override fun geometry(density: Density, width: Float, height: Float) = with(density) {
+        GradeBarGeometry(
+            width, height, round, count, thickness = this@GradeBarSpec.height.dp.toPx(), tapExtra = tapExtra.dp.toPx(),
+            minNodeDepth = GRADE_NODE_DEPTH.dp.toPx(),
+        )
+    }
 
-/** The bar on a display of [width] x [height] pixels. */
-internal fun Density.gradeBarGeometry(spec: GradeBarSpec, width: Float, height: Float) = GradeBarGeometry(
-    width, height, spec.round, spec.count, thickness = spec.height.dp.toPx(), tapExtra = spec.tapExtra.dp.toPx(),
-    minNodeDepth = GRADE_NODE_DEPTH.dp.toPx(),
-)
+    override fun top(width: Int, height: Int) = gradeBarTop(width, this)
+
+    /** Inside the arc of a round display text stays readable for longer: the thinner the bar, the further down. */
+    override fun fade(width: Int, height: Int) = GradeFade(this.height.toFloat(), this.height + if (round) 48f else FLAT_BAR_FADE)
+}
+
+/** The buttons of [spec] on a display of [width] x [height] pixels. */
+internal fun Density.gradeBarGeometry(spec: GradeSpec, width: Float, height: Float) = spec.geometry(this, width, height)
 
 /**
  * Where the rating buttons are. On a round display they are equal pieces of a ring along the lower edge, touching each
@@ -94,11 +179,11 @@ internal class GradeBarGeometry(
     val width: Float,
     val height: Float,
     val round: Boolean,
-    val count: Int,
+    override val count: Int,
     val thickness: Float,
     private val tapExtra: Float,
     minNodeDepth: Float,
-) {
+) : GradeGeometry() {
     private val radius = minOf(width, height) / 2
     private val cx = width / 2
     private val cy = height / 2
@@ -126,7 +211,7 @@ internal class GradeBarGeometry(
      * The button a tap at ([x], [y]) belongs to, or null. Reaches as much further than the bar as is set: inwards, and
      * on a round display also up from the arc's ends, to the outermost buttons.
      */
-    fun hit(x: Float, y: Float): Int? {
+    override fun hit(x: Float, y: Float): Int? {
         if (count == 0) return null
         if (!round) {
             if (y < height - depth || x < 0 || x > width) return null
@@ -143,21 +228,18 @@ internal class GradeBarGeometry(
 
     private fun angle(dx: Float, dy: Float) = atan2(dx, dy) * 180 / PI.toFloat()
 
-    /** Whether a tap at ([x], [y]) that [hit] gives to a button is on the bar as drawn, not in the room around it. */
-    fun drawnAt(x: Float, y: Float): Boolean =
+    override fun drawnAt(x: Float, y: Float): Boolean =
         if (round) hypot(x - cx, y - cy) >= inner && abs(angle(x - cx, y - cy)) <= GRADE_ARC_HALF else y >= height - thickness
 
-    /** Middle of button [index] as drawn; its label is centred here. */
-    fun centre(index: Int): Offset =
+    override fun centre(index: Int): Offset =
         if (round) polar((startAngle(index) + endAngle(index)) / 2, (inner + contentOuter) / 2)
         else Offset((index + 0.5f) * width / count, height - thickness / 2)
 
     /**
-     * Rectangle screen readers and UI tests see for button [index]. Its middle, where they tap, lies in the button as
-     * drawn. On a round display the buttons sit on a curve, so the rectangle is only as wide as the distance to the
-     * next button allows: overlapping rectangles would let a screen reader pick the neighbouring rating.
+     * On a round display the buttons sit on a curve, so the rectangle is only as wide as the distance to the next
+     * button allows.
      */
-    fun nodeBounds(index: Int): Rect {
+    override fun nodeBounds(index: Int): Rect {
         if (!round) return Rect(index * width / count, height - nodeDepth, (index + 1) * width / count, height)
         fun middle(i: Int) = polar((startAngle(i) + endAngle(i)) / 2, radius - nodeDepth / 2)
         val c = middle(index)
@@ -167,8 +249,7 @@ internal class GradeBarGeometry(
             .intersect(Rect(0f, 0f, width, height))
     }
 
-    /** Whether [box] lies in button [index] as drawn, at least [padding] away from its edges. */
-    fun holds(index: Int, box: Rect, padding: Float): Boolean {
+    override fun holds(index: Int, box: Rect, padding: Float): Boolean {
         if (!round) {
             return box.left >= index * width / count + padding && box.right <= (index + 1) * width / count - padding &&
                 box.top >= height - thickness + padding && box.bottom <= height - padding
@@ -188,26 +269,7 @@ internal class GradeBarGeometry(
         }
     }
 
-    /** The boxes of a label's [lines] (sizes at full size), stacked and centred in button [index] at [scale]. */
-    fun labelBoxes(index: Int, lines: List<Size>, scale: Float): List<Rect> {
-        val c = centre(index)
-        var top = c.y - lines.sumOf { it.height.toDouble() }.toFloat() * scale / 2
-        return lines.map { line ->
-            val box = Rect(Offset(c.x - line.width * scale / 2, top), Size(line.width * scale, line.height * scale))
-            top = box.bottom
-            box
-        }
-    }
-
-    /** Largest scale up to 1 at which every one of [lines] stays inside button [index]. */
-    fun labelScale(index: Int, lines: List<Size>, padding: Float): Float {
-        var scale = 1f
-        while (scale > LABEL_MIN_SCALE && !labelBoxes(index, lines, scale).all { holds(index, it, padding) }) scale -= 0.01f
-        return scale
-    }
-
-    /** Outline of button [index]. */
-    fun path(index: Int): Path = Path().apply {
+    override fun path(index: Int): Path = Path().apply {
         if (round) {
             arc(outer, startAngle(index), endAngle(index))
             arc(inner, endAngle(index), startAngle(index))
@@ -217,14 +279,11 @@ internal class GradeBarGeometry(
         }
     }
 
-    /** All buttons as one shape. */
-    fun outline(): Path = Path().apply { for (i in 0 until count) addPath(path(i)) }
-
     /**
      * Outline of the room around the bar that takes taps for button [index] as well ([hit]); empty if there is none.
      * On a round display it ends [inset] inside [GRADE_CONTENT_REACH], so that a line along it stays on the display.
      */
-    fun tapExtraPath(index: Int, inset: Float): Path = Path().apply {
+    override fun tapExtraPath(index: Int, inset: Float): Path = Path().apply {
         if (tapExtra <= 0) return@apply
         if (!round) {
             addRect(Rect(index * width / count, height - depth, (index + 1) * width / count, height - thickness))
@@ -273,29 +332,44 @@ internal fun gradeBarTop(screenDp: Int, spec: GradeBarSpec): Float = when {
     }
 }
 
-/** The bar for these [settings] on this display. */
+/** The display the app is on. */
 @Composable
 @ReadOnlyComposable
-internal fun gradeBarSpec(settings: AppSettings) =
-    GradeBarSpec(settings.gradeButtons.size, settings.gradeBarHeight, LocalConfiguration.current.isScreenRound, settings.gradeTapExtra)
+internal fun gradeDisplay() = LocalConfiguration.current.let { GradeDisplay(it.screenWidthDp, it.screenHeightDp, it.isScreenRound) }
 
-/** [gradeBarTop] on this display. */
+/** The rating buttons for these settings on [display], in the chosen style. */
+internal fun AppSettings.gradeSpec(display: GradeDisplay): GradeSpec = when (gradeStyle) {
+    GradeStyle.BAR -> GradeBarSpec(gradeButtons.size, gradeBarHeight, display.round, gradeTapExtra)
+    GradeStyle.ROUND -> fittedRoundButtons(display)
+}
+
+/** [gradeSpec] on this display. */
 @Composable
 @ReadOnlyComposable
-internal fun gradeBarClearance(spec: GradeBarSpec): Dp = gradeBarTop(LocalConfiguration.current.screenWidthDp, spec).dp
+internal fun gradeBarSpec(settings: AppSettings): GradeSpec = settings.gradeSpec(gradeDisplay())
+
+/** [GradeSpec.top] on this display. */
+@Composable
+@ReadOnlyComposable
+internal fun gradeBarClearance(spec: GradeSpec): Dp = gradeDisplay().let { spec.top(it.width, it.height) }.dp
+
+/** [GradeSpec.fade] on this display. */
+@Composable
+@ReadOnlyComposable
+internal fun gradeBarFade(spec: GradeSpec): GradeFade = gradeDisplay().let { spec.fade(it.width, it.height) }
 
 /** The button under the finger, shared by [gradeBarTaps] and [GradeBar]. */
 @Composable
 internal fun rememberPressedGrade(): MutableState<Int?> = remember { mutableStateOf(null) }
 
 /**
- * Taps on the rating bar, for the container of everything the bar lies on. Touches are left alone until a tap is
- * complete: scrolling and swiping that start on the bar still reach the card. On the bar as drawn the container looks
- * at them before the content does, so a tap never reaches an image or a link behind the bar. In the invisible room
- * around it, it looks after the content: an image, a sound or a link there takes its own taps, and only a tap nobody
+ * Taps on the rating buttons, for the container of everything they lie on. Touches are left alone until a tap is
+ * complete: scrolling and swiping that start on them still reach the card. On the buttons as drawn the container looks
+ * at them before the content does, so a tap never reaches an image or a link behind them. In the invisible room
+ * around them, it looks after the content: an image, a sound or a link there takes its own taps, and only a tap nobody
  * took counts for the button. [onTap] gets the button's position.
  */
-internal fun Modifier.gradeBarTaps(spec: GradeBarSpec, enabled: Boolean, pressed: MutableState<Int?>, onTap: (Int) -> Unit): Modifier = composed {
+internal fun Modifier.gradeBarTaps(spec: GradeSpec, enabled: Boolean, pressed: MutableState<Int?>, onTap: (Int) -> Unit): Modifier = composed {
     val latestTap = rememberUpdatedState(onTap)
     if (!enabled || spec.count == 0) return@composed this
     pointerInput(spec) {
@@ -332,15 +406,16 @@ internal fun Modifier.gradeBarTaps(spec: GradeBarSpec, enabled: Boolean, pressed
 }
 
 /**
- * The rating bar over the whole display: [buttons] from left to right, the word bold and the next interval below it.
+ * The rating bar or the round buttons, over the whole display: [buttons] from left to right, the word bold and the next
+ * interval below it.
  * Only draws and describes the buttons to screen readers; touches are taken by [gradeBarTaps] on the container.
  * [intervals] are in Anki's order (index = [Grade.ordinal]). [onRate] null: a preview. [showTapExtra] also draws the
- * otherwise invisible room around the bar that takes taps (for its setting).
+ * otherwise invisible room around the buttons that takes taps (for its setting).
  */
 @Composable
 internal fun GradeBar(
     buttons: List<Grade>,
-    spec: GradeBarSpec,
+    spec: GradeSpec,
     intervals: List<String>,
     showLabels: Boolean,
     showIntervals: Boolean,

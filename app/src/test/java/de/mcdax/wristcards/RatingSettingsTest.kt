@@ -16,6 +16,7 @@ class RatingSettingsTest {
         assertEquals(0, AppSettings().gradeTapExtra)
         assertEquals(0, GRADE_TAP_EXTRAS.first)
         assertEquals(SwipeAction.NONE, AppSettings().doubleTap)
+        assertEquals(GradeStyle.BAR, AppSettings().gradeStyle)
     }
 
     @Test fun `the earlier choice of two or four buttons is taken over`() {
@@ -78,5 +79,8 @@ class RatingSettingsTest {
         assertEquals(emptyList<Grade>(), s.withDebugExtras(null, "none", null).gradeButtons)
         assertFalse(s.withDebugExtras(null, "none", false).canRate)
         assertTrue(s.withDebugExtras(null, "none", true).canRate)
+        val round = s.withDebugExtras(null, null, null, round = true, roundSize = 44, roundRaise = 99, roundTapExtra = 0)
+        assertEquals(s.copy(gradeStyle = GradeStyle.ROUND, roundButtonSize = 44, roundButtonRaise = 40, roundButtonTapExtra = 0), round)
+        assertEquals(GradeStyle.BAR, round.withDebugExtras(null, null, null, round = false).gradeStyle)
     }
 }

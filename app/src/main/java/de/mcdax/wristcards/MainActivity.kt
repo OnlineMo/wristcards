@@ -78,14 +78,21 @@ class MainActivity : ComponentActivity() {
         // For screenshots: --ez conflict true shows the full-sync conflict prompt without a server.
         if (debugIntent?.getBooleanExtra("conflict", false) == true) SyncController.previewConflictOnStart = true
         // For screenshots: --ei barHeight 24, --ei tapExtra 12, --es gradeButtons AGAIN,GOOD (or none) and --ez swipes false show the
-        // rating bar that way until the app is closed, without storing it (withDebugExtras).
+        // rating bar that way until the app is closed, without storing it (withDebugExtras). --ez roundButtons true shows
+        // the round buttons instead, --ei roundSize 40, --ei roundRaise 6 and --ei roundTapExtra 4 how.
         if (debugIntent != null) {
             SettingsStore.get(this).preview {
+                fun dp(extra: String) = debugIntent.getIntExtra(extra, -1).takeIf { dp -> dp >= 0 }
+                fun flag(extra: String) = if (debugIntent.hasExtra(extra)) debugIntent.getBooleanExtra(extra, true) else null
                 it.withDebugExtras(
                     height = debugIntent.getIntExtra("barHeight", 0).takeIf { dp -> dp > 0 },
                     buttons = debugIntent.getStringExtra("gradeButtons"),
-                    swipes = if (debugIntent.hasExtra("swipes")) debugIntent.getBooleanExtra("swipes", true) else null,
-                    tapExtra = debugIntent.getIntExtra("tapExtra", -1).takeIf { dp -> dp >= 0 },
+                    swipes = flag("swipes"),
+                    tapExtra = dp("tapExtra"),
+                    round = flag("roundButtons"),
+                    roundSize = dp("roundSize"),
+                    roundRaise = dp("roundRaise"),
+                    roundTapExtra = dp("roundTapExtra"),
                 )
             }
         }

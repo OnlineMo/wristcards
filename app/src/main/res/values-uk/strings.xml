@@ -47,6 +47,13 @@
     <string name="set_tap_extra">Область натискання</string>
     <string name="tap_extra_smaller">Менше</string>
     <string name="tap_extra_larger">Більше</string>
+    <string name="set_button_style">Вигляд кнопок</string>
+    <string name="style_bar">Смуга вздовж краю</string>
+    <string name="style_round">Круглі кнопки</string>
+    <string name="set_round_size">Розмір кнопок</string>
+    <string name="size_smaller">Менше</string>
+    <string name="size_larger">Більше</string>
+    <string name="set_round_position">Розташування кнопок</string>
     <string name="buttons_order_hint">Вмикайте в потрібному порядку, зліва направо.</string>
     <string name="buttons_position">Позиція %1$d</string>
     <string name="buttons_all_off">Вимкнути всі</string>

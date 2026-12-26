@@ -936,7 +936,7 @@ internal fun complicationTip(due: Int, onDismiss: () -> Unit): TipFrame {
 
 /** Tip 7, answer side: the rating buttons of [spec] stay sharp, with where to set them up above them. */
 @Composable
-internal fun buttonsTip(spec: GradeBarSpec, onDismiss: () -> Unit): TipFrame {
+internal fun buttonsTip(spec: GradeSpec, onDismiss: () -> Unit): TipFrame {
     val where = stringResource(R.string.tip_settings_path, stringResource(R.string.settings), stringResource(R.string.page_rating))
     return TipFrame(
         tip = Tip.BUTTONS,

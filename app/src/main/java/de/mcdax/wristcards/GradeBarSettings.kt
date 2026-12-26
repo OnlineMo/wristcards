@@ -31,7 +31,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -42,17 +41,21 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.FilledTonalIconButton
 import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.RadioButton
 import androidx.wear.compose.material3.SwitchButton
 import androidx.wear.compose.material3.Text
 
-// The settings pages of the rating bar. All show the real bar, in its real size and place, as a live preview.
+// The settings pages of the rating buttons, for the bar and for the round buttons. All show the real buttons, in their
+// real size and place, as a live preview.
 
 /** Crown movement for one dp: a click of a watch bezel is about 64 dp, fine crowns report small fractions of it. */
 private val CROWN_STEP = 48.dp
@@ -72,39 +75,76 @@ internal fun GradeButtonsScreen() {
     val store = remember { SettingsStore.get(context) }
     val s by store.flow.collectAsState()
     val c = LocalAnkiColors.current
+    PreviewList(s) {
+        item { Header(R.string.set_buttons) }
+        item { Note(R.string.buttons_order_hint) }
+        items(Grade.entries, key = { it.name }) { grade ->
+            val position = s.gradeButtons.indexOf(grade)
+            SwitchButton(
+                checked = position >= 0,
+                onCheckedChange = { store.update { it.copy(gradeButtons = it.gradeButtons.toggle(grade)) } },
+                colors = switchColors(),
+                modifier = itemModifier().fillMaxWidth(),
+                transformation = itemTransformation(),
+                // Always there, so the rows keep their height and stay under the finger.
+                secondaryLabel = {
+                    Text(if (position >= 0) stringResource(R.string.buttons_position, position + 1) else stringResource(R.string.opt_off))
+                },
+                label = { Text(stringResource(grade.label)) },
+            )
+        }
+        if (s.gradeButtons.isNotEmpty()) item {
+            Button(
+                onClick = { store.update { it.copy(gradeButtons = emptyList()) } },
+                colors = ButtonDefaults.buttonColors(containerColor = c.surface, contentColor = c.text),
+                modifier = itemModifier().fillMaxWidth(),
+                transformation = itemTransformation(),
+                label = { Text(stringResource(R.string.buttons_all_off), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
+            )
+        }
+        if (!s.canRate) item { Warning(R.string.cannot_rate) }
+    }
+}
+
+/** Names of the two styles. */
+internal val GradeStyle.label: Int
+    @StringRes get() = when (this) {
+        GradeStyle.BAR -> R.string.style_bar
+        GradeStyle.ROUND -> R.string.style_round
+    }
+
+/** Bar or round buttons. Unlike other choices the page stays open: the buttons below change at once. */
+@Composable
+internal fun GradeStyleScreen() {
+    val context = LocalContext.current
+    val store = remember { SettingsStore.get(context) }
+    val s by store.flow.collectAsState()
+    PreviewList(s) {
+        item { Header(R.string.set_button_style) }
+        items(GradeStyle.entries, key = { it.name }) { style ->
+            RadioButton(
+                selected = s.gradeStyle == style,
+                onSelect = { store.update { it.copy(gradeStyle = style) } },
+                colors = radioColors(),
+                modifier = itemModifier().fillMaxWidth(),
+                transformation = itemTransformation(),
+                label = { Text(stringResource(style.label)) },
+            )
+        }
+    }
+}
+
+/** A settings list that scrolls behind the real rating buttons. */
+@Composable
+private fun PreviewList(s: AppSettings, content: TransformingLazyColumnScope.() -> Unit) {
+    val c = LocalAnkiColors.current
     val spec = gradeBarSpec(s)
     val pressed = rememberPressedGrade()
     val barHeight = gradeBarClearance(spec)
     // The preview takes the taps on it, so none reaches a switch hidden behind the bar.
     Box(Modifier.fillMaxSize().gradeBarTaps(spec, enabled = true, pressed) {}) {
         SettingsList {
-            item { Header(R.string.set_buttons) }
-            item { Note(R.string.buttons_order_hint) }
-            items(Grade.entries, key = { it.name }) { grade ->
-                val position = s.gradeButtons.indexOf(grade)
-                SwitchButton(
-                    checked = position >= 0,
-                    onCheckedChange = { store.update { it.copy(gradeButtons = it.gradeButtons.toggle(grade)) } },
-                    colors = switchColors(),
-                    modifier = itemModifier().fillMaxWidth(),
-                    transformation = itemTransformation(),
-                    // Always there, so the rows keep their height and stay under the finger.
-                    secondaryLabel = {
-                        Text(if (position >= 0) stringResource(R.string.buttons_position, position + 1) else stringResource(R.string.opt_off))
-                    },
-                    label = { Text(stringResource(grade.label)) },
-                )
-            }
-            if (s.gradeButtons.isNotEmpty()) item {
-                Button(
-                    onClick = { store.update { it.copy(gradeButtons = emptyList()) } },
-                    colors = ButtonDefaults.buttonColors(containerColor = c.surface, contentColor = c.text),
-                    modifier = itemModifier().fillMaxWidth(),
-                    transformation = itemTransformation(),
-                    label = { Text(stringResource(R.string.buttons_all_off), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
-                )
-            }
-            if (!s.canRate) item { Warning(R.string.cannot_rate) }
+            content()
             // The last row can be scrolled above the bar.
             if (spec.count > 0) item { Spacer(Modifier.height(barHeight)) }
         }
@@ -125,8 +165,8 @@ internal fun GradeBarHeightScreen() = BarStepScreen(
     value = R.string.bar_height_value,
     less = R.string.bar_lower,
     more = R.string.bar_higher,
-    range = GRADE_BAR_HEIGHTS,
-    get = { it.gradeBarHeight },
+    range = { GRADE_BAR_HEIGHTS },
+    get = { s, _ -> s.gradeBarHeight },
     set = { s, v -> s.copy(gradeBarHeight = v) },
 )
 
@@ -137,21 +177,61 @@ internal fun GradeTapExtraScreen() = BarStepScreen(
     value = R.string.tap_extra_value,
     less = R.string.tap_extra_smaller,
     more = R.string.tap_extra_larger,
-    range = GRADE_TAP_EXTRAS,
-    get = { it.gradeTapExtra },
+    range = { GRADE_TAP_EXTRAS },
+    get = { s, _ -> s.gradeTapExtra },
     set = { s, v -> s.copy(gradeTapExtra = v) },
     showTapExtra = true,
 )
 
-/** A size of the rating bar in dp: minus and plus or the crown, one dp at a time, above the bar itself. */
+/** Size of the round buttons, up to the largest at which the chosen buttons fit on this display. */
+@Composable
+internal fun RoundButtonSizeScreen() = BarStepScreen(
+    title = R.string.set_round_size,
+    value = R.string.bar_height_value,
+    less = R.string.size_smaller,
+    more = R.string.size_larger,
+    range = { display -> display.roundButtonSizes(gradeButtons.size) },
+    get = { s, display -> s.fittedRoundButtons(display).size },
+    set = { s, v -> s.copy(roundButtonSize = v) },
+)
+
+/** How far the round buttons are raised above the lowest place the edge allows, as far as their size leaves room. */
+@Composable
+internal fun RoundButtonPositionScreen() = BarStepScreen(
+    title = R.string.set_round_position,
+    value = R.string.tap_extra_value,
+    less = R.string.bar_lower,
+    more = R.string.bar_higher,
+    range = { display -> display.roundButtonRaises(gradeButtons.size, fittedRoundButtons(display).size) },
+    get = { s, display -> s.fittedRoundButtons(display).raise },
+    set = { s, v -> s.copy(roundButtonRaise = v) },
+)
+
+/** [GradeTapExtraScreen] for the round buttons. */
+@Composable
+internal fun RoundButtonTapExtraScreen() = BarStepScreen(
+    title = R.string.set_tap_extra,
+    value = R.string.tap_extra_value,
+    less = R.string.tap_extra_smaller,
+    more = R.string.tap_extra_larger,
+    range = { GRADE_TAP_EXTRAS },
+    get = { s, _ -> s.roundButtonTapExtra },
+    set = { s, v -> s.copy(roundButtonTapExtra = v) },
+    showTapExtra = true,
+)
+
+/**
+ * A size of the rating buttons in dp: minus and plus or the crown, one dp at a time, above the buttons themselves.
+ * [range] and [get] give what the display has room for, so every step shows.
+ */
 @Composable
 private fun BarStepScreen(
     @StringRes title: Int,
     @StringRes value: Int,
     @StringRes less: Int,
     @StringRes more: Int,
-    range: IntRange,
-    get: (AppSettings) -> Int,
+    range: AppSettings.(GradeDisplay) -> IntRange,
+    get: (AppSettings, GradeDisplay) -> Int,
     set: (AppSettings, Int) -> AppSettings,
     showTapExtra: Boolean = false,
 ) {
@@ -161,12 +241,15 @@ private fun BarStepScreen(
     val c = LocalAnkiColors.current
     val spec = gradeBarSpec(s)
     val pressed = rememberPressedGrade()
-    val round = LocalConfiguration.current.isScreenRound
+    val display = gradeDisplay()
+    val round = display.round
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val perStep = with(LocalDensity.current) { CROWN_STEP.toPx() }
     var turned by remember { mutableFloatStateOf(0f) }
-    fun step(steps: Int) = store.update { set(it, stepWithin(range, get(it), steps)) }
+    fun step(steps: Int) = store.update { set(it, stepWithin(it.range(display), get(it, display), steps)) }
+    val current = get(s, display)
+    val allowed = s.range(display)
     Box(
         Modifier.fillMaxSize().background(c.background)
             .gradeBarTaps(spec, enabled = true, pressed) {}
@@ -189,22 +272,24 @@ private fun BarStepScreen(
             modifier = Modifier.align(Alignment.TopCenter).padding(top = if (round) 26.dp else 16.dp)
                 .fillMaxWidth(if (round) 0.62f else 0.9f).semantics { heading() },
         )
-        // Above the middle: at the largest height the ends of the arc reach up to the middle of the display.
+        // Above the middle: at the largest height the ends of the arc reach up to the middle of the display. The round
+        // buttons can get closer to it (ROUND_BUTTON_HEADROOM), so there the controls sit right below the title.
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.align(Alignment.Center).offset(y = (-8).dp),
+            modifier = Modifier.align(Alignment.Center)
+                .offset { IntOffset(0, (if (s.gradeStyle == GradeStyle.ROUND) -24 else -8).dp.roundToPx()) },
         ) {
-            StepButton("−", stringResource(less), enabled = get(s) > range.first) { step(-1) }
+            StepButton("−", stringResource(less), enabled = current > allowed.first) { step(-1) }
             BasicText(
-                stringResource(value, get(s)),
+                stringResource(value, current),
                 style = MaterialTheme.typography.titleLarge.copy(color = c.text, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
                 maxLines = 1,
                 softWrap = false,
                 autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 20.sp, stepSize = 0.5.sp),
                 modifier = Modifier.width(62.dp).semantics { liveRegion = LiveRegionMode.Polite },
             )
-            StepButton("+", stringResource(more), enabled = get(s) < range.last) { step(1) }
+            StepButton("+", stringResource(more), enabled = current < allowed.last) { step(1) }
         }
         PreviewBar(s, spec, pressed, showTapExtra)
     }
@@ -219,7 +304,7 @@ private fun StepButton(sign: String, description: String, enabled: Boolean, onCl
 
 /** The rating bar as on a card, with sample intervals. */
 @Composable
-private fun PreviewBar(s: AppSettings, spec: GradeBarSpec, pressed: MutableState<Int?>, showTapExtra: Boolean = false) {
+private fun PreviewBar(s: AppSettings, spec: GradeSpec, pressed: MutableState<Int?>, showTapExtra: Boolean = false) {
     GradeBar(
         s.gradeButtons, spec, stringResource(R.string.sample_intervals).split(' '),
         showLabels = s.showButtonLabels, showIntervals = s.showIntervals, pressed = pressed, showTapExtra = showTapExtra,

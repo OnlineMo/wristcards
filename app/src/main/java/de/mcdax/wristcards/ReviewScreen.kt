@@ -448,7 +448,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     val answerBottom = when {
         gradeBar.count == 0 -> topMargin
         gradeBar.round -> barHeight + GRADE_BAR_GAP
-        else -> barHeight + FLAT_BAR_FADE
+        else -> gradeBarFade(gradeBar).top.dp
     }
     val gradeActions = if (settings.gradeButtons.isEmpty()) Grade.entries.map { it to stringResource(it.label) } else emptyList()
     // With an interaction source of its own the ripple is set up along with the question. Otherwise that happens on the
@@ -618,13 +618,11 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
 
         val barShown = revealed && current != null && gradeBar.count > 0
         if (barShown) {
-            // Text fades out towards the bar. Inside the arc of a round display it stays readable for longer: the
-            // thinner the bar, the further down.
-            val fade = if (gradeBar.round) 48.dp else FLAT_BAR_FADE
-            val fadeHeight = gradeBar.height.dp + fade
+            // Text fades out towards the buttons.
+            val fade = gradeBarFade(gradeBar)
             Box(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(fadeHeight)
-                    .background(Brush.verticalGradient(0f to Color.Transparent, fade / fadeHeight to c.background.copy(alpha = 0.92f), 1f to c.background)),
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(fade.top.dp)
+                    .background(Brush.verticalGradient(0f to Color.Transparent, 1f - fade.solid / fade.top to c.background.copy(alpha = 0.92f), 1f to c.background)),
             )
         }
         // Indicates that the card continues (text under the buttons); above the fade, so it stays visible there.
@@ -784,9 +782,6 @@ private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit, rated: 
 
 /** Gap between the card text's last line and the rating bar on round displays. */
 private val GRADE_BAR_GAP = 8.dp
-
-/** Height of the fade above the rating bar on upright displays; the text's last line ends above it. */
-private val FLAT_BAR_FADE = 20.dp
 
 /** How far apart the two taps of a double tap may be. */
 private val DOUBLE_TAP_DISTANCE = 48.dp

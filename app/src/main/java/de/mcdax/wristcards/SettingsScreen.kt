@@ -80,6 +80,10 @@ fun NavGraphBuilder.settingsGraph(nav: NavHostController, repo: AnkiRepository, 
             SettingsPage.BUTTONS -> GradeButtonsScreen()
             SettingsPage.HEIGHT -> GradeBarHeightScreen()
             SettingsPage.TAPAREA -> GradeTapExtraScreen()
+            SettingsPage.STYLE -> GradeStyleScreen()
+            SettingsPage.ROUNDSIZE -> RoundButtonSizeScreen()
+            SettingsPage.ROUNDPOSITION -> RoundButtonPositionScreen()
+            SettingsPage.ROUNDTAPAREA -> RoundButtonTapExtraScreen()
             else -> SettingsScreen(repo, page, onNavigate = { nav.navigate(it) })
         }
     }
@@ -146,7 +150,7 @@ private val choices: List<Choice<*>> =
     listOf(ratedNoteChoice, fontSizeChoice, extraChoice, audioChoice, audioOutputChoice, swipeLeftChoice, swipeRightChoice, doubleTapChoice, mediaChoice)
 
 /**
- * Submenus of the settings; title and short description for the overview. The rating bar's own pages at the end
+ * Submenus of the settings; title and short description for the overview. The rating buttons' own pages at the end
  * ([barPages], GradeBarSettings.kt) are reached from the rating page instead.
  */
 private enum class SettingsPage(@StringRes val title: Int, @StringRes val summary: Int) {
@@ -158,9 +162,16 @@ private enum class SettingsPage(@StringRes val title: Int, @StringRes val summar
     BUTTONS(R.string.set_buttons, R.string.page_rating_summary),
     HEIGHT(R.string.set_bar_height, R.string.page_rating_summary),
     TAPAREA(R.string.set_tap_extra, R.string.page_rating_summary),
+    STYLE(R.string.set_button_style, R.string.page_rating_summary),
+    ROUNDSIZE(R.string.set_round_size, R.string.page_rating_summary),
+    ROUNDPOSITION(R.string.set_round_position, R.string.page_rating_summary),
+    ROUNDTAPAREA(R.string.set_tap_extra, R.string.page_rating_summary),
 }
 
-private val barPages = listOf(SettingsPage.BUTTONS, SettingsPage.HEIGHT, SettingsPage.TAPAREA)
+private val barPages = listOf(
+    SettingsPage.BUTTONS, SettingsPage.HEIGHT, SettingsPage.TAPAREA,
+    SettingsPage.STYLE, SettingsPage.ROUNDSIZE, SettingsPage.ROUNDPOSITION, SettingsPage.ROUNDTAPAREA,
+)
 
 /** The pages reached from another submenu than the overview, with that submenu. */
 internal val settingsPageParents: Map<String, String> get() = barPages.associate { it.name to SettingsPage.RATING.name }
@@ -179,6 +190,9 @@ private fun SettingsScreen(repo: AnkiRepository, page: SettingsPage?, onNavigate
     val hasStatusBar = remember(view) {
         (ViewCompat.getRootWindowInsets(view)?.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.statusBars())?.top ?: 0) > 0
     }
+
+    // The values that fit on this display, as the pages show them.
+    val roundButtons = s.fittedRoundButtons(gradeDisplay())
 
     SettingsList {
         item { Header(page?.title ?: R.string.settings) }
@@ -207,14 +221,39 @@ private fun SettingsScreen(repo: AnkiRepository, page: SettingsPage?, onNavigate
             SettingsPage.RATING -> {
                 item { NavRow(R.string.set_buttons, gradeNames(s.gradeButtons)) { onNavigate("settings/page/${SettingsPage.BUTTONS.name}") } }
                 if (!s.canRate) item { Warning(R.string.cannot_rate) }
-                if (s.gradeButtons.isNotEmpty()) item {
-                    NavRow(R.string.set_bar_height, stringResource(R.string.bar_height_value, s.gradeBarHeight)) {
-                        onNavigate("settings/page/${SettingsPage.HEIGHT.name}")
-                    }
-                }
-                if (s.gradeButtons.isNotEmpty()) item {
-                    NavRow(R.string.set_tap_extra, stringResource(R.string.tap_extra_value, s.gradeTapExtra)) {
-                        onNavigate("settings/page/${SettingsPage.TAPAREA.name}")
+                if (s.gradeButtons.isNotEmpty()) {
+                    item { NavRow(R.string.set_button_style, stringResource(s.gradeStyle.label)) { onNavigate("settings/page/${SettingsPage.STYLE.name}") } }
+                    // Only what the chosen style has.
+                    when (s.gradeStyle) {
+                        GradeStyle.BAR -> {
+                            item {
+                                NavRow(R.string.set_bar_height, stringResource(R.string.bar_height_value, s.gradeBarHeight)) {
+                                    onNavigate("settings/page/${SettingsPage.HEIGHT.name}")
+                                }
+                            }
+                            item {
+                                NavRow(R.string.set_tap_extra, stringResource(R.string.tap_extra_value, s.gradeTapExtra)) {
+                                    onNavigate("settings/page/${SettingsPage.TAPAREA.name}")
+                                }
+                            }
+                        }
+                        GradeStyle.ROUND -> {
+                            item {
+                                NavRow(R.string.set_round_size, stringResource(R.string.bar_height_value, roundButtons.size)) {
+                                    onNavigate("settings/page/${SettingsPage.ROUNDSIZE.name}")
+                                }
+                            }
+                            item {
+                                NavRow(R.string.set_round_position, stringResource(R.string.tap_extra_value, roundButtons.raise)) {
+                                    onNavigate("settings/page/${SettingsPage.ROUNDPOSITION.name}")
+                                }
+                            }
+                            item {
+                                NavRow(R.string.set_tap_extra, stringResource(R.string.tap_extra_value, roundButtons.tapExtra)) {
+                                    onNavigate("settings/page/${SettingsPage.ROUNDTAPAREA.name}")
+                                }
+                            }
+                        }
                     }
                 }
                 item { Toggle(R.string.set_button_labels, s.showButtonLabels) { v -> store.update { it.copy(showButtonLabels = v) } } }
@@ -229,7 +268,8 @@ private fun SettingsScreen(repo: AnkiRepository, page: SettingsPage?, onNavigate
             }
 
             // Screens of their own, see settingsGraph.
-            SettingsPage.BUTTONS, SettingsPage.HEIGHT, SettingsPage.TAPAREA -> Unit
+            SettingsPage.BUTTONS, SettingsPage.HEIGHT, SettingsPage.TAPAREA,
+            SettingsPage.STYLE, SettingsPage.ROUNDSIZE, SettingsPage.ROUNDPOSITION, SettingsPage.ROUNDTAPAREA -> Unit
 
             SettingsPage.SOUND -> {
                 item { ChoiceRow(audioOutputChoice, s, onNavigate) }
@@ -605,7 +645,7 @@ internal fun switchColors() = LocalAnkiColors.current.let { c ->
 }
 
 @Composable
-private fun radioColors() = LocalAnkiColors.current.let { c ->
+internal fun radioColors() = LocalAnkiColors.current.let { c ->
     RadioButtonDefaults.radioButtonColors(
         selectedContainerColor = c.surface,
         selectedContentColor = c.text,

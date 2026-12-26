@@ -47,6 +47,13 @@
     <string name="set_tap_extra">タップ範囲</string>
     <string name="tap_extra_smaller">狭く</string>
     <string name="tap_extra_larger">広く</string>
+    <string name="set_button_style">ボタンの形</string>
+    <string name="style_bar">縁に沿うバー</string>
+    <string name="style_round">丸いボタン</string>
+    <string name="set_round_size">ボタンのサイズ</string>
+    <string name="size_smaller">小さく</string>
+    <string name="size_larger">大きく</string>
+    <string name="set_round_position">ボタンの位置</string>
     <string name="buttons_order_hint">左から並べたい順にオンにしてください。</string>
     <string name="buttons_position">%1$d番目</string>
     <string name="buttons_all_off">すべてオフ</string>

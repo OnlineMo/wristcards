@@ -31,8 +31,13 @@ class DebugRouteTest {
         )
     }
 
-    @Test fun `the rating bar's pages lie below the rating page`() {
-        for (page in listOf("BUTTONS", "HEIGHT", "TAPAREA")) {
+    /** ci/screens.py takes no other routes, so a page with another name could not be photographed. */
+    @Test fun `page names are plain letters`() {
+        assertEquals(emptyList<String>(), settingsPageNames.filterNot { it.matches(Regex("[A-Za-z]+")) })
+    }
+
+    @Test fun `the rating buttons' pages lie below the rating page`() {
+        for (page in listOf("BUTTONS", "HEIGHT", "TAPAREA", "STYLE", "ROUNDSIZE", "ROUNDPOSITION", "ROUNDTAPAREA")) {
             assertEquals(
                 listOf("settings", "settings/page/RATING", "settings/page/$page"),
                 debugBackStack("settings/page/$page", settingsPageNames, settingsPageParents),
