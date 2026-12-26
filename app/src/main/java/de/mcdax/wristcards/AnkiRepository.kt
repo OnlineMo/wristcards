@@ -485,7 +485,10 @@ class AnkiRepository private constructor(private val context: Context) {
         // Resolve audio files right here (IO), not later in the UI.
         fun CardSide.withFiles() = copy(audioFiles = audio.map { name -> name?.let(::mediaFile) })
         val sides = parseSide(q.text, rendered.css, files(q.avTagsList), isAnswer = false).withFiles() to
-            parseSide(a.text, rendered.css, files(a.avTagsList), isAnswer = true).withFiles()
+            parseSide(
+                a.text, rendered.css, files(a.avTagsList), isAnswer = true,
+                questionLines = shownLines(q.text, files(q.avTagsList)),
+            ).withFiles()
         renderedCards[id] = sides
         while (renderedCards.size > 8) renderedCards.remove(renderedCards.keys.first())
         return sides
