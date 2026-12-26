@@ -1,0 +1,19 @@
+# Baseline profile: what Android compiles ahead of time when it installs the app (#99).
+#
+# Everything else is interpreted after a start and compiled while the user is already scrolling and studying, which
+# drops a slow watch to a few frames per second for the first minute. The libraries ship their own profiles, but those
+# cover only what their authors measured. So the rules here take in all of the app's own code and those libraries that
+# draw, navigate and store settings as a whole. All code instead would nearly triple the compiled size and is not
+# measurably smoother.
+#
+# H = hot, P = after the start, L alone = the class itself; `**` matches every class and method. R8 renames the rules
+# along with the code. ci/profile_check.py checks that they made it into the release.
+HPLde/mcdax/wristcards/**->**(**)**
+Lde/mcdax/wristcards/**;
+HPLandroidx/collection/**->**(**)**
+HPLandroidx/compose/runtime/**->**(**)**
+HPLandroidx/navigation/**->**(**)**
+HPLandroidx/navigationevent/**->**(**)**
+HPLandroidx/wear/compose/**->**(**)**
+HPLkotlinx/coroutines/**->**(**)**
+HPLcom/google/protobuf/**->**(**)**
