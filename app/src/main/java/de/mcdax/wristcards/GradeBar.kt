@@ -20,12 +20,15 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
@@ -436,8 +439,9 @@ internal fun Modifier.gradeBarTaps(spec: GradeSpec, enabled: Boolean, pressed: M
  * interval below it.
  * Only draws and describes the buttons to screen readers; touches are taken by [gradeBarTaps] on the container.
  * [intervals] are in Anki's order (index = [Grade.ordinal]). [onRate] null: a preview. [showTapExtra] also draws the
- * otherwise invisible room around the buttons that takes taps (for its setting). [transparency] in percent lets the card
- * show through the buttons; their words stay as they are, with a dark outline against the text behind them.
+ * otherwise invisible room around the buttons that takes taps (for its setting). [transparency] in percent fades the
+ * buttons and their words alike, down to invisible; taps and screen readers still find them. The words then have an
+ * outline against the card's text behind them.
  */
 @Composable
 internal fun GradeBar(
@@ -520,7 +524,8 @@ internal fun GradeBar(
                     fitted to Offset(box.center.x - fitted.size.width / 2f, box.top + box.height * BASELINE - fitted.firstBaseline)
                 }
             }
-            val opacity = 1f - transparency / 100f
+            // One layer for areas and words, so that both fade alike.
+            val layer = if (transparency > 0) Paint().apply { alpha = 1f - transparency / 100f } else null
             val halo = if (transparency > 0) Stroke(4.dp.toPx(), join = StrokeJoin.Round) else null
             onDrawBehind {
                 extraPaths.forEachIndexed { i, path ->
@@ -528,16 +533,22 @@ internal fun GradeBar(
                     drawPath(path, hue.copy(alpha = if (pressed.value == i) 0.35f else 0.12f))
                     drawPath(path, hue.copy(alpha = 0.6f), style = outline)
                 }
-                paths.forEachIndexed { i, path ->
-                    val ordinal = buttons[i].ordinal
-                    // Disabled only for a moment while a rating is saved; dimming the words too would flicker.
-                    drawPath(path, if (enabled) containers[ordinal] else tonalContainer(hues[ordinal], scheme.background, TONAL_DISABLED_ALPHA), alpha = opacity)
-                    if (pressed.value == i) drawPath(path, hues[ordinal].copy(alpha = 0.2f))
+                drawIntoCanvas { canvas ->
+                    if (layer != null) canvas.saveLayer(size.toRect(), layer)
+                    paths.forEachIndexed { i, path ->
+                        val ordinal = buttons[i].ordinal
+                        // Disabled only for a moment while a rating is saved; dimming the words too would flicker.
+                        drawPath(path, if (enabled) containers[ordinal] else tonalContainer(hues[ordinal], scheme.background, TONAL_DISABLED_ALPHA))
+                        if (pressed.value == i && layer == null) drawPath(path, hues[ordinal].copy(alpha = 0.2f))
+                    }
+                    // All outlines first, so that none of them cuts into a neighbouring line.
+                    if (halo != null) texts.forEach { (layout, topLeft) -> drawText(layout, scheme.background, topLeft, drawStyle = halo) }
+                    // Fill has to be named: a layout keeps the style it was last drawn with.
+                    texts.forEach { (layout, topLeft) -> drawText(layout, topLeft = topLeft, drawStyle = Fill) }
+                    if (layer != null) canvas.restore()
                 }
-                // All outlines first, so that none of them cuts into a neighbouring line.
-                if (halo != null) texts.forEach { (layout, topLeft) -> drawText(layout, scheme.background, topLeft, drawStyle = halo) }
-                // Fill has to be named: a layout keeps the style it was last drawn with.
-                texts.forEach { (layout, topLeft) -> drawText(layout, topLeft = topLeft, drawStyle = Fill) }
+                // Outside the layer: even an invisible button shows that it was hit.
+                if (layer != null) pressed.value?.let { i -> paths.getOrNull(i)?.let { drawPath(it, hues[buttons[i].ordinal].copy(alpha = 0.2f)) } }
             }
         },
     ) { measurables, constraints ->

@@ -39,7 +39,7 @@ internal val ROUND_BUTTON_SIZES = 32..60
 /** Distance of the round rating buttons to the edge in dp, see [AppSettings.roundButtonDistance]. At 0 they touch it. */
 internal val ROUND_BUTTON_DISTANCES = 0..24
 
-/** Transparency of the rating buttons in percent, see [AppSettings.gradeTransparency]. At 100 only their words are left. */
+/** Transparency of the rating buttons in percent, see [AppSettings.gradeTransparency]. At 100 they are invisible, but still take taps. */
 internal val GRADE_TRANSPARENCIES = 0..100
 
 enum class MediaMode { ALL, NONE }

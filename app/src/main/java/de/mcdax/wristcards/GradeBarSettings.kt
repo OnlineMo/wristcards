@@ -143,7 +143,6 @@ private fun PreviewList(s: AppSettings, content: TransformingLazyColumnScope.() 
     val spec = gradeBarSpec(s)
     val pressed = rememberPressedGrade()
     val barHeight = gradeBarClearance(spec)
-    val opacity = 1f - s.gradeTransparency / 100f
     // The preview takes the taps on it, so none reaches a switch hidden behind the bar.
     Box(Modifier.fillMaxSize().gradeBarTaps(spec, enabled = true, pressed) {}) {
         SettingsList {
@@ -154,7 +153,7 @@ private fun PreviewList(s: AppSettings, content: TransformingLazyColumnScope.() 
         if (spec.count > 0) {
             Box(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(barHeight + 12.dp)
-                    .background(Brush.verticalGradient(0f to Color.Transparent, 0.3f to c.background.copy(alpha = 0.85f * opacity), 1f to c.background.copy(alpha = opacity))),
+                    .background(Brush.verticalGradient(0f to Color.Transparent, 0.3f to c.background.copy(alpha = 0.85f), 1f to c.background)),
             )
             PreviewBar(s, spec, pressed)
         }
@@ -312,7 +311,7 @@ private fun BarStepScreen(
             )
             StepButton("+", stringResource(more), enabled = current < allowed.last) { step(1) }
         }
-        PreviewBar(s, spec, pressed, showTapExtra)
+        PreviewBar(s, spec, pressed, showTapExtra, if (showSampleText) s.gradeTransparency else 0)
     }
 }
 
@@ -335,12 +334,12 @@ private fun SampleText(spec: GradeSpec, transparency: Int, modifier: Modifier) {
     GradeFadeOut(spec, transparency, modifier)
 }
 
-/** The rating bar as on a card, with sample intervals. */
+/** The rating bar as on a card, with sample intervals. Opaque except on the page that sets the [transparency]. */
 @Composable
-private fun PreviewBar(s: AppSettings, spec: GradeSpec, pressed: MutableState<Int?>, showTapExtra: Boolean = false) {
+private fun PreviewBar(s: AppSettings, spec: GradeSpec, pressed: MutableState<Int?>, showTapExtra: Boolean = false, transparency: Int = 0) {
     GradeBar(
         s.gradeButtons, spec, stringResource(R.string.sample_intervals).split(' '),
         showLabels = s.showButtonLabels, showIntervals = s.showIntervals, pressed = pressed, showTapExtra = showTapExtra,
-        transparency = s.gradeTransparency,
+        transparency = transparency,
     )
 }
