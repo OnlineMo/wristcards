@@ -80,6 +80,7 @@ fun NavGraphBuilder.settingsGraph(nav: NavHostController, repo: AnkiRepository, 
             SettingsPage.BUTTONS -> GradeButtonsScreen()
             SettingsPage.HEIGHT -> GradeBarHeightScreen()
             SettingsPage.TAPAREA -> GradeTapExtraScreen()
+            SettingsPage.FADE -> GradeBarFadeScreen()
             SettingsPage.STYLE -> GradeStyleScreen()
             SettingsPage.ROUNDSIZE -> RoundButtonSizeScreen()
             SettingsPage.ROUNDDISTANCE -> RoundButtonDistanceScreen()
@@ -163,6 +164,7 @@ private enum class SettingsPage(@StringRes val title: Int, @StringRes val summar
     BUTTONS(R.string.set_buttons, R.string.page_rating_summary),
     HEIGHT(R.string.set_bar_height, R.string.page_rating_summary),
     TAPAREA(R.string.set_tap_extra, R.string.page_rating_summary),
+    FADE(R.string.set_bar_fading, R.string.page_rating_summary),
     STYLE(R.string.set_button_style, R.string.page_rating_summary),
     ROUNDSIZE(R.string.set_round_size, R.string.page_rating_summary),
     ROUNDDISTANCE(R.string.set_round_distance, R.string.page_rating_summary),
@@ -171,7 +173,7 @@ private enum class SettingsPage(@StringRes val title: Int, @StringRes val summar
 }
 
 private val barPages = listOf(
-    SettingsPage.BUTTONS, SettingsPage.HEIGHT, SettingsPage.TAPAREA,
+    SettingsPage.BUTTONS, SettingsPage.HEIGHT, SettingsPage.TAPAREA, SettingsPage.FADE,
     SettingsPage.STYLE, SettingsPage.ROUNDSIZE, SettingsPage.ROUNDDISTANCE, SettingsPage.ROUNDTAPAREA,
     SettingsPage.TRANSPARENCY,
 )
@@ -239,6 +241,11 @@ private fun SettingsScreen(repo: AnkiRepository, page: SettingsPage?, onNavigate
                                     onNavigate("settings/page/${SettingsPage.TAPAREA.name}")
                                 }
                             }
+                            item {
+                                NavRow(R.string.set_bar_fading, stringResource(R.string.transparency_value, s.gradeBarFade)) {
+                                    onNavigate("settings/page/${SettingsPage.FADE.name}")
+                                }
+                            }
                         }
                         GradeStyle.ROUND -> {
                             item {
@@ -276,7 +283,7 @@ private fun SettingsScreen(repo: AnkiRepository, page: SettingsPage?, onNavigate
             }
 
             // Screens of their own, see settingsGraph.
-            SettingsPage.BUTTONS, SettingsPage.HEIGHT, SettingsPage.TAPAREA,
+            SettingsPage.BUTTONS, SettingsPage.HEIGHT, SettingsPage.TAPAREA, SettingsPage.FADE,
             SettingsPage.STYLE, SettingsPage.ROUNDSIZE, SettingsPage.ROUNDDISTANCE, SettingsPage.ROUNDTAPAREA,
             SettingsPage.TRANSPARENCY -> Unit
 

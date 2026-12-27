@@ -88,13 +88,13 @@ class RatingSettingsTest {
 
     @Test fun `a fading bar only looks different`() {
         val s = AppSettings()
-        assertFalse(s.gradeBarFading)
-        val fading = s.withDebugExtras(null, null, null, fading = true)
-        assertEquals(s.copy(gradeBarFading = true), fading)
+        assertEquals(0, s.gradeBarFade)
+        val fading = s.withDebugExtras(null, null, null, fade = 80)
+        assertEquals(s.copy(gradeBarFade = 80), fading)
         val display = GradeDisplay(227, 227, round = true)
-        assertEquals((s.gradeSpec(display) as GradeBarSpec).copy(fading = true), fading.gradeSpec(display))
+        assertEquals((s.gradeSpec(display) as GradeBarSpec).copy(fadePercent = 80), fading.gradeSpec(display))
         val round = AppSettings(gradeStyle = GradeStyle.ROUND)
-        assertEquals(round.gradeSpec(display), round.copy(gradeBarFading = true).gradeSpec(display))
+        assertEquals(round.gradeSpec(display), round.copy(gradeBarFade = 80).gradeSpec(display))
         assertEquals(0f, FADE_SHARES.first(), 0f)
         assertEquals(1f, FADE_SHARES.last(), 0f)
         assertEquals(FADE_SHARES.sorted(), FADE_SHARES)

@@ -93,11 +93,8 @@ internal const val GRADE_CONTENT_REACH = 0.985f
 /** Radius of the two rounded corners at the inner ends of the arc, as a fraction of the bar's height. */
 internal const val GRADE_CORNER = 1 / 3f
 
-/** How far in from its inner edge a fading bar reaches its full colour, as a fraction of its height. */
-private const val GRADE_FADE_DEPTH = 0.8f
-
-/** The same from the ends of the arc on a round display, in dp. */
-private const val GRADE_FADE_END = 23f
+/** How far from the ends of the arc a bar that fades over its whole height reaches its full colour, in dp. */
+private const val GRADE_FADE_END = 29f
 
 /** How much sooner than its colour the background of a fading bar is opaque: it covers the card's text behind the words. */
 private const val GRADE_FADE_COVER = 0.25f
@@ -188,12 +185,12 @@ internal abstract class GradeGeometry {
  * With [fading] the colour runs out towards the card instead of ending at an edge; the buttons are where they were.
  */
 internal data class GradeBarSpec(
-    override val count: Int, val height: Int, override val round: Boolean, val tapExtra: Int = 0, val fading: Boolean = false,
+    override val count: Int, val height: Int, override val round: Boolean, val tapExtra: Int = 0, val fadePercent: Int = 0,
 ) : GradeSpec {
     override fun geometry(density: Density, width: Float, height: Float) = with(density) {
         GradeBarGeometry(
             width, height, round, count, thickness = this@GradeBarSpec.height.dp.toPx(), tapExtra = tapExtra.dp.toPx(),
-            minNodeDepth = GRADE_NODE_DEPTH.dp.toPx(), fadeEnd = if (fading) GRADE_FADE_END.dp.toPx() else 0f,
+            minNodeDepth = GRADE_NODE_DEPTH.dp.toPx(), fadeShare = fadePercent / 100f, fadeEnd = GRADE_FADE_END.dp.toPx(),
         )
     }
 
@@ -221,7 +218,7 @@ internal class GradeBarGeometry(
     private val tapExtra: Float,
     minNodeDepth: Float,
     /** How far from the arc's ends the colour is full; 0 = the bar has one colour all over. */
-    private val fadeEnd: Float = 0f,
+    private val fadeShare: Float = 0f, private val fadeEnd: Float = 0f,
 ) : GradeGeometry() {
     private val radius = minOf(width, height) / 2
     private val cx = width / 2
@@ -340,11 +337,11 @@ internal class GradeBarGeometry(
         }
     }
 
-    override fun fades(): List<Brush> = if (fadeEnd <= 0) emptyList() else listOf(fade(GRADE_FADE_COVER), fade(1f))
+    override fun fades(): List<Brush> = if (fadeShare <= 0) emptyList() else listOf(fade(GRADE_FADE_COVER), fade(1f))
 
     /** Clear at the inner edge and at the arc's ends; [reach] stretches the way from there to opaque. */
     private fun fade(reach: Float): Brush {
-        val depth = thickness * GRADE_FADE_DEPTH * reach
+        val depth = thickness * fadeShare * reach
         val colors = FADE_SHARES.map { Color.Black.copy(alpha = it) }
         if (!round) {
             val edge = height - thickness
@@ -356,7 +353,7 @@ internal class GradeBarGeometry(
         return ShaderBrush(
             listOf(-1f, 1f).fold(inwards) { shader, side ->
                 val end = polar(side * GRADE_ARC_HALF, outer)
-                val along = polar(side * (GRADE_ARC_HALF - 90), fadeEnd * reach) - Offset(cx, cy)
+                val along = polar(side * (GRADE_ARC_HALF - 90), fadeEnd * fadeShare * reach) - Offset(cx, cy)
                 ComposeShader(shader, LinearGradientShader(end, end + along, colors), PorterDuff.Mode.DST_IN)
             },
         )
@@ -460,7 +457,7 @@ internal fun gradeDisplay() = LocalConfiguration.current.let { GradeDisplay(it.s
 
 /** The rating buttons for these settings on [display], in the chosen style. */
 internal fun AppSettings.gradeSpec(display: GradeDisplay): GradeSpec = when (gradeStyle) {
-    GradeStyle.BAR -> GradeBarSpec(gradeButtons.size, gradeBarHeight, display.round, gradeTapExtra, gradeBarFading)
+    GradeStyle.BAR -> GradeBarSpec(gradeButtons.size, gradeBarHeight, display.round, gradeTapExtra, gradeBarFade)
     GradeStyle.ROUND -> fittedRoundButtons(display)
 }
 

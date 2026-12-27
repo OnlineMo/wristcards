@@ -613,29 +613,20 @@
       "steps": []
     },
     {
-      "name": "button style bar fading",
+      "name": "bar fade 40",
       "group": "settings",
-      "route": "settings/page/STYLE",
-      "extras": "--ez barFading true",
-      "expect": "^Fade inwards$",
-      "steps": [
-        [
-          "swipe",
-          0.5,
-          0.6,
-          0.5,
-          0.2,
-          1500
-        ],
-        [
-          "swipe",
-          0.5,
-          0.6,
-          0.5,
-          0.2,
-          1500
-        ]
-      ]
+      "route": "settings/page/FADE",
+      "extras": "--ei barFade 40",
+      "expect": "^40%$",
+      "steps": []
+    },
+    {
+      "name": "bar fade 80",
+      "group": "settings",
+      "route": "settings/page/FADE",
+      "extras": "--ei barFade 80",
+      "expect": "^80%$",
+      "steps": []
     },
     {
       "name": "button style round",
@@ -1083,7 +1074,7 @@
       "name": "answer bar fading",
       "group": "study",
       "deck": "Physics",
-      "extras": "--ez barFading true",
+      "extras": "--ei barFade 80",
       "expect": "^Good, ",
       "steps": [
         [
@@ -1098,7 +1089,7 @@
       "group": "study",
       "deck": "Capitals",
       "hints_seen": true,
-      "extras": "--ez barFading true",
+      "extras": "--ei barFade 80",
       "expect": "^Good, ",
       "steps": [
         [

@@ -18,7 +18,7 @@ class SettingsStorageTest {
         for (style in GradeStyle.entries) {
             val s = AppSettings(
                 gradeStyle = style, gradeBarHeight = 27, gradeTapExtra = 3, roundButtonSize = 51, roundButtonDistance = 17, roundButtonTapExtra = 9,
-                gradeBarTransparency = 35, roundButtonTransparency = 60, gradeBarFading = true,
+                gradeBarTransparency = 35, roundButtonTransparency = 60, gradeBarFade = 40,
             )
             assertEquals(s, MapPreferences().also { writeSettings(it, s) }.let(::readSettings))
         }
@@ -26,8 +26,8 @@ class SettingsStorageTest {
 
     @Test fun `an unknown style and values out of range are put right`() {
         val s = readSettings(MapPreferences("gradeStyle" to "SQUARE", "roundButtonSize" to 999, "roundButtonDistance" to -5, "roundButtonTapExtra" to 99,
-            "gradeBarTransparency" to -1, "roundButtonTransparency" to 101))
-        assertEquals(AppSettings(roundButtonSize = 60, roundButtonDistance = 0, roundButtonTapExtra = 24, roundButtonTransparency = 100), s)
+            "gradeBarTransparency" to -1, "gradeBarFade" to 101, "roundButtonTransparency" to 101))
+        assertEquals(AppSettings(gradeBarFade = 100, roundButtonSize = 60, roundButtonDistance = 0, roundButtonTapExtra = 24, roundButtonTransparency = 100), s)
     }
 }
 
