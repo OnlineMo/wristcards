@@ -1219,6 +1219,9 @@ def round_button_settings():
             wait_for(f"^{value}%$")
         expect_stored('name="gradeBarFade" value="20"')
         sh("input keyevent BACK")
+        wait_for(r"^Fade inwards$")
+        # Button style is further up, and scroll_to looks for a hidden row further down only.
+        open_settings(r"^Rating$")
         tap(scroll_to(r"^Button style$"))
         bar = wait_for(r"^Good, ")
         tap(scroll_to(r"^Round buttons$", band=above_buttons))
