@@ -75,6 +75,16 @@ internal const val TONAL_DISABLED_ALPHA = 0.08f
 internal fun tonalContainer(hue: Color, background: Color, alpha: Float = TONAL_ALPHA): Color =
     hue.copy(alpha = alpha).compositeOver(background)
 
+/** Share of the hue's saturation left in the words on the rating buttons. */
+internal const val LABEL_SATURATION = 0.78f
+
+/** Colour of the words on a rating button: calmer than [hue], but just as bright, so they stay as easy to read. */
+internal fun labelColor(hue: Color): Color {
+    val grey = 0.2126f * hue.red + 0.7152f * hue.green + 0.0722f * hue.blue
+    fun mix(channel: Float) = grey + (channel - grey) * LABEL_SATURATION
+    return Color(mix(hue.red), mix(hue.green), mix(hue.blue))
+}
+
 /**
  * Wear Material 3 colour roles from our own colours, so Material components (buttons, switches, cards, scroll
  * indicator) and our own drawing use the same palette. The background stays pure black (OLED).

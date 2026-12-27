@@ -507,15 +507,15 @@ internal fun GradeBar(
     // Without words and without times a symbol remains, so the button isn't empty.
     val labels = buttons.map { grade ->
         val interval = intervals.getOrElse(grade.ordinal) { "" }
-        val hue = hues[grade.ordinal]
+        val color = labelColor(hues[grade.ordinal])
         when {
             showLabels && showIntervals -> listOf(
-                LabelLine(names[grade.ordinal], style.copy(color = hue, fontSize = 13.sp, fontWeight = FontWeight.Bold)),
-                LabelLine(interval, style.copy(color = hue.copy(alpha = 0.8f), fontSize = 11.sp, fontWeight = FontWeight.Normal)),
+                LabelLine(names[grade.ordinal], style.copy(color = color, fontSize = 13.sp, fontWeight = FontWeight.Bold)),
+                LabelLine(interval, style.copy(color = color, fontSize = 11.sp, fontWeight = FontWeight.Normal)),
             )
-            showLabels -> listOf(LabelLine(names[grade.ordinal], style.copy(color = hue, fontSize = 14.sp, fontWeight = FontWeight.Bold)))
-            showIntervals -> listOf(LabelLine(interval, style.copy(color = hue, fontSize = 14.sp, fontWeight = FontWeight.Bold)))
-            else -> listOf(LabelLine(SYMBOLS[grade.ordinal], style.copy(color = hue, fontSize = 17.sp, fontWeight = FontWeight.Bold)))
+            showLabels -> listOf(LabelLine(names[grade.ordinal], style.copy(color = color, fontSize = 14.sp, fontWeight = FontWeight.Bold)))
+            showIntervals -> listOf(LabelLine(interval, style.copy(color = color, fontSize = 14.sp, fontWeight = FontWeight.Bold)))
+            else -> listOf(LabelLine(SYMBOLS[grade.ordinal], style.copy(color = color, fontSize = 17.sp, fontWeight = FontWeight.Bold)))
         }
     }
     val measurer = rememberTextMeasurer(cacheSize = 32)
