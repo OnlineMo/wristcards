@@ -1213,8 +1213,13 @@ def round_button_settings():
         open_settings(r"^Rating$")
         tap(scroll_to(r"^Button style$"))
         bar = wait_for(r"^Good, ")
+        # The fade belongs to the bar: its switch goes with it, and is still on afterwards.
+        tap(scroll_to(r"^Fade inwards$", band=above_buttons))
+        expect_stored('name="gradeBarFading" value="true"')
         tap(scroll_to(r"^Round buttons$", band=above_buttons))
         expect_stored(ROUND_STYLE)
+        absent(r"^Fade inwards$", seconds=1)
+        expect_stored('name="gradeBarFading" value="true"')
         if wait_for(r"^Good, ")[2] == bar[2]:
             raise Failure(f"the buttons did not change with their style; Good is still at {bar[2]}")
         sh("input keyevent BACK")

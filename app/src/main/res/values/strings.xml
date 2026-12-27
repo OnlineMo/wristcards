@@ -55,6 +55,8 @@
     <string name="set_button_style">Button style</string>
     <string name="style_bar">Edge bar</string>
     <string name="style_round">Round buttons</string>
+    <!-- Switch below the choice Edge bar / Round buttons: the bar's colour fades out towards the middle of the display -->
+    <string name="set_bar_fading">Fade inwards</string>
     <!-- Settings of the round buttons: their size, and how far above the edge they sit -->
     <string name="set_round_size">Button size</string>
     <string name="size_smaller">Smaller</string>

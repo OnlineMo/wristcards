@@ -50,6 +50,7 @@
     <string name="set_button_style">Вид кнопок</string>
     <string name="style_bar">Полоса по краю</string>
     <string name="style_round">Круглые кнопки</string>
+    <string name="set_bar_fading">Затухание к центру</string>
     <string name="set_round_size">Размер кнопок</string>
     <string name="size_smaller">Меньше</string>
     <string name="size_larger">Больше</string>

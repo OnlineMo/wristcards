@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
         // For screenshots: --ei barHeight 24, --ei tapExtra 12, --es gradeButtons AGAIN,GOOD (or none) and --ez swipes false show the
         // rating bar that way until the app is closed, without storing it (withDebugExtras). --ez roundButtons true shows
         // the round buttons instead, --ei roundSize 40, --ei roundDistance 4 and --ei roundTapExtra 4 how,
-        // and --ei transparency 50 lets the card show through either.
+        // --ei transparency 50 lets the card show through either, and --ez barFading true lets the bar's colour run out inwards.
         if (debugIntent != null) {
             SettingsStore.get(this).preview {
                 fun number(extra: String) = debugIntent.getIntExtra(extra, -1).takeIf { n -> n >= 0 }
@@ -95,6 +95,7 @@ class MainActivity : ComponentActivity() {
                     roundDistance = number("roundDistance"),
                     roundTapExtra = number("roundTapExtra"),
                     transparency = number("transparency"),
+                    fading = flag("barFading"),
                 )
             }
         }

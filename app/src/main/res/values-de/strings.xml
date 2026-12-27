@@ -50,6 +50,7 @@
     <string name="set_button_style">Knopfstil</string>
     <string name="style_bar">Leiste am Rand</string>
     <string name="style_round">Runde Knöpfe</string>
+    <string name="set_bar_fading">Nach innen verblassen</string>
     <string name="set_round_size">Knopfgröße</string>
     <string name="size_smaller">Kleiner</string>
     <string name="size_larger">Größer</string>

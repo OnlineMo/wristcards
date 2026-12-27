@@ -50,6 +50,7 @@
     <string name="set_button_style">Вигляд кнопок</string>
     <string name="style_bar">Смуга вздовж краю</string>
     <string name="style_round">Круглі кнопки</string>
+    <string name="set_bar_fading">Згасання до центру</string>
     <string name="set_round_size">Розмір кнопок</string>
     <string name="size_smaller">Менше</string>
     <string name="size_larger">Більше</string>

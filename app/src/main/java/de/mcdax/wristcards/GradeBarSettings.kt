@@ -115,7 +115,7 @@ internal val GradeStyle.label: Int
         GradeStyle.ROUND -> R.string.style_round
     }
 
-/** Bar or round buttons. Unlike other choices the page stays open: the buttons below change at once. */
+/** Bar or round buttons, and whether the bar's colour fades. Unlike other choices the page stays open: the buttons below change at once. */
 @Composable
 internal fun GradeStyleScreen() {
     val context = LocalContext.current
@@ -131,6 +131,16 @@ internal fun GradeStyleScreen() {
                 modifier = itemModifier().fillMaxWidth(),
                 transformation = itemTransformation(),
                 label = { Text(stringResource(style.label)) },
+            )
+        }
+        if (s.gradeStyle == GradeStyle.BAR) item {
+            SwitchButton(
+                checked = s.gradeBarFading,
+                onCheckedChange = { on -> store.update { it.copy(gradeBarFading = on) } },
+                colors = switchColors(),
+                modifier = itemModifier().fillMaxWidth(),
+                transformation = itemTransformation(),
+                label = { Text(stringResource(R.string.set_bar_fading)) },
             )
         }
     }

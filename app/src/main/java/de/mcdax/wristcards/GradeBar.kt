@@ -1,5 +1,7 @@
 package de.mcdax.wristcards
 
+import android.graphics.ComposeShader
+import android.graphics.PorterDuff
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.background
@@ -23,8 +25,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RadialGradientShader
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -81,6 +87,15 @@ internal const val GRADE_CONTENT_REACH = 0.985f
 /** Radius of the two rounded corners at the inner ends of the arc, as a fraction of the bar's height. */
 internal const val GRADE_CORNER = 1 / 3f
 
+/** How far in from its inner edge a fading bar reaches its full colour, as a fraction of its height. */
+private const val GRADE_FADE_DEPTH = 0.8f
+
+/** The same from the ends of the arc on a round display, in dp. */
+private const val GRADE_FADE_END = 23f
+
+/** How much sooner than its colour the background of a fading bar is opaque: it covers the card's text behind the words. */
+private const val GRADE_FADE_COVER = 0.25f
+
 /** Free room between a label and the edges of its segment, in dp. */
 private const val LABEL_PADDING = 1.5f
 
@@ -133,6 +148,9 @@ internal abstract class GradeGeometry {
     /** Outline of button [index]. */
     abstract fun path(index: Int): Path
 
+    /** What a button of this [color] is filled with, one after the other; [background] is what lies behind the card's text. */
+    open fun fills(color: Color, background: Color): List<Brush> = listOf(SolidColor(color))
+
     /** Outline of the room that takes taps for button [index] as well ([hit]), [inset] inside the display; empty if there is none. */
     abstract fun tapExtraPath(index: Int, inset: Float): Path
 
@@ -161,14 +179,15 @@ internal abstract class GradeGeometry {
 /**
  * What the bar looks like, apart from the display's size: [count] buttons, [height] dp from the edge inwards, and
  * [tapExtra] dp around them that take taps too: further inwards, and on a round display beyond the arc's two ends.
+ * With [fading] the colour runs out towards the card instead of ending at an edge; the buttons are where they were.
  */
 internal data class GradeBarSpec(
-    override val count: Int, val height: Int, override val round: Boolean, val tapExtra: Int = 0,
+    override val count: Int, val height: Int, override val round: Boolean, val tapExtra: Int = 0, val fading: Boolean = false,
 ) : GradeSpec {
     override fun geometry(density: Density, width: Float, height: Float) = with(density) {
         GradeBarGeometry(
             width, height, round, count, thickness = this@GradeBarSpec.height.dp.toPx(), tapExtra = tapExtra.dp.toPx(),
-            minNodeDepth = GRADE_NODE_DEPTH.dp.toPx(),
+            minNodeDepth = GRADE_NODE_DEPTH.dp.toPx(), fadeEnd = if (fading) GRADE_FADE_END.dp.toPx() else 0f,
         )
     }
 
@@ -195,6 +214,8 @@ internal class GradeBarGeometry(
     val thickness: Float,
     private val tapExtra: Float,
     minNodeDepth: Float,
+    /** How far from the arc's ends the colour is full; 0 = the bar has one colour all over. */
+    private val fadeEnd: Float = 0f,
 ) : GradeGeometry() {
     private val radius = minOf(width, height) / 2
     private val cx = width / 2
@@ -313,6 +334,30 @@ internal class GradeBarGeometry(
         }
     }
 
+    override fun fills(color: Color, background: Color): List<Brush> =
+        if (fadeEnd <= 0) super.fills(color, background)
+        else listOf(fading(background, GRADE_FADE_COVER), fading(color, 1f))
+
+    /** [color], transparent at the inner edge and at the arc's ends; [reach] stretches the way from there to full colour. */
+    private fun fading(color: Color, reach: Float): Brush {
+        val depth = thickness * GRADE_FADE_DEPTH * reach
+        val colors = FADE_SHARES.map { color.copy(alpha = color.alpha * it) }
+        if (!round) {
+            val edge = height - thickness
+            return ShaderBrush(LinearGradientShader(Offset(0f, edge), Offset(0f, edge + depth), colors))
+        }
+        val steps = colors.indices.map { (inner + depth * it / colors.lastIndex) / outer }
+        val inwards = RadialGradientShader(Offset(cx, cy), outer, colors, steps)
+        // Straight across the arc's ends, each beginning at one of them. Multiplied, so that the corners fade evenly.
+        return ShaderBrush(
+            listOf(-1f, 1f).fold(inwards) { shader, side ->
+                val end = polar(side * GRADE_ARC_HALF, outer)
+                val along = polar(side * (GRADE_ARC_HALF - 90), fadeEnd * reach) - Offset(cx, cy)
+                ComposeShader(shader, LinearGradientShader(end, end + along, colors), PorterDuff.Mode.DST_IN)
+            },
+        )
+    }
+
     /**
      * Outline of the room around the bar that takes taps for button [index] as well ([hit]); empty if there is none.
      * On a round display it ends [inset] inside [GRADE_CONTENT_REACH], so that a line along it stays on the display.
@@ -358,6 +403,9 @@ internal class GradeBarGeometry(
 
 private const val LABEL_MIN_SCALE = 0.2f
 
+/** Opacity along a fade in equal steps from 0 to 1, slow at both ends: a plain gradient would show where it begins. */
+internal val FADE_SHARES = List(9) { i -> (i / 8f).let { it * it * (3 - 2 * it) } }
+
 /**
  * Scales the labels are drawn at, from what fits each of them ([fits]): a long word shrinks, and the others stay close
  * to it, so that the bar does not mix very different text sizes.
@@ -387,7 +435,7 @@ internal fun gradeDisplay() = LocalConfiguration.current.let { GradeDisplay(it.s
 
 /** The rating buttons for these settings on [display], in the chosen style. */
 internal fun AppSettings.gradeSpec(display: GradeDisplay): GradeSpec = when (gradeStyle) {
-    GradeStyle.BAR -> GradeBarSpec(gradeButtons.size, gradeBarHeight, display.round, gradeTapExtra)
+    GradeStyle.BAR -> GradeBarSpec(gradeButtons.size, gradeBarHeight, display.round, gradeTapExtra, gradeBarFading)
     GradeStyle.ROUND -> fittedRoundButtons(display)
 }
 
@@ -548,6 +596,11 @@ internal fun GradeBar(
         modifier = Modifier.fillMaxSize().drawWithCache {
             val bar = gradeBarGeometry(spec, size.width, size.height)
             val paths = buttons.indices.map(bar::path)
+            // Disabled only for a moment while a rating is saved; dimming the words too would flicker.
+            val fills = buttons.map {
+                val color = if (enabled) containers[it.ordinal] else tonalContainer(hues[it.ordinal], scheme.background, TONAL_DISABLED_ALPHA)
+                bar.fills(color, scheme.background)
+            }
             val outline = Stroke(1.dp.toPx())
             val extraPaths = if (showTapExtra) buttons.indices.map { bar.tapExtraPath(it, inset = outline.width) } else emptyList()
             // Text is measured at full size, fitted by its line boxes and laid out again at the size that fits.
@@ -575,10 +628,8 @@ internal fun GradeBar(
                 drawIntoCanvas { canvas ->
                     if (layer != null) canvas.saveLayer(size.toRect(), layer)
                     paths.forEachIndexed { i, path ->
-                        val ordinal = buttons[i].ordinal
-                        // Disabled only for a moment while a rating is saved; dimming the words too would flicker.
-                        drawPath(path, if (enabled) containers[ordinal] else tonalContainer(hues[ordinal], scheme.background, TONAL_DISABLED_ALPHA))
-                        if (pressed.value == i && layer == null) drawPath(path, hues[ordinal].copy(alpha = 0.2f))
+                        fills[i].forEach { drawPath(path, it) }
+                        if (pressed.value == i && layer == null) drawPath(path, hues[buttons[i].ordinal].copy(alpha = 0.2f))
                     }
                     // All outlines first, so that none of them cuts into a neighbouring line.
                     if (halo != null) texts.forEach { (layout, topLeft) -> drawText(layout, scheme.background, topLeft, drawStyle = halo) }
