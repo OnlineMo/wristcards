@@ -43,10 +43,15 @@ TO_SETTINGS = [["swipe", 0.5, 0.85, 0.5, 0.2, 1500]] * 4 + [["tap_text", "Settin
 ROUND_BUTTONS = "--ez roundButtons true"
 
 
-def round_settings(name, row, extras="", at_edge=False):
-    """A page of the round buttons' settings, opened by tapping `row` on the rating page."""
-    return {"name": f"settings {name}", "round_buttons": True, "at_edge": at_edge, "extras": f"{ROUND_BUTTONS} {extras}".strip(),
-            "steps": TO_SETTINGS + [["tap_text", "^Rating$"], ["tap_text", row]], "shows": r"^Good, "}
+def settings_page(name, page, steps=(), **more):
+    """A settings page, opened directly (debugRoute): swiping and tapping through the settings takes a minute each time."""
+    return {"name": f"settings {name}", "route": f"settings/page/{page}", "steps": list(steps), **more}
+
+
+def round_settings(name, page, extras="", at_edge=False):
+    """A page of the round buttons' settings."""
+    return settings_page(name, page, round_buttons=True, at_edge=at_edge, extras=f"{ROUND_BUTTONS} {extras}".strip(),
+                         shows=r"^Good, ")
 
 
 def round_answer(name, extras="", at_edge=False):
@@ -65,28 +70,25 @@ SCREENS = [
     {"name": "deck list", "steps": []},
     {"name": "sync conflict", "extras": "--ez conflict true", "steps": []},
     {"name": "settings", "steps": TO_SETTINGS},
-    {"name": "settings cards", "steps": TO_SETTINGS + [["tap_text", "^Cards$"]]},
-    {"name": "settings text size", "steps": TO_SETTINGS + [["tap_text", "^Cards$"], ["tap_text", "^Card text size$"]]},
-    {"name": "settings rating", "steps": TO_SETTINGS + [["tap_text", "^Rating$"]]},
-    {"name": "settings rating buttons",
-     "steps": TO_SETTINGS + [["tap_text", "^Rating$"], ["tap_text", "^Answer buttons$"]]},
-    {"name": "settings button height",
-     "steps": TO_SETTINGS + [["tap_text", "^Rating$"], ["tap_text", "^Button height$"]]},
-    {"name": "settings tap area", "extras": "--ei barHeight 46 --ei tapExtra 24",
-     "steps": TO_SETTINGS + [["tap_text", "^Rating$"], ["tap_text", "^Tap area$"]]},
-    {"name": "settings sound", "steps": TO_SETTINGS + [["tap_text", "^Sound$"]]},
-    {"name": "settings sync", "steps": TO_SETTINGS + [["tap_text", "^Sync$"]]},
-    {"name": "settings account", "steps": TO_SETTINGS + [["tap_text", "^Sync$"], ["tap_text", "^Server & account$"]]},
-    {"name": "settings deck list", "steps": TO_SETTINGS + [["tap_text", "^Deck list$"]]},
+    settings_page("cards", "CARDS"),
+    settings_page("text size", "CARDS", [["tap_text", "^Card text size$"]]),
+    settings_page("rating", "RATING"),
+    settings_page("rating buttons", "BUTTONS"),
+    settings_page("button height", "HEIGHT"),
+    settings_page("tap area", "TAPAREA", extras="--ei barHeight 46 --ei tapExtra 24"),
+    settings_page("sound", "SOUND"),
+    settings_page("sync", "SYNC"),
+    settings_page("account", "SYNC", [["tap_text", "^Server & account$"]]),
+    settings_page("deck list", "DECKS"),
     {"name": "answer", "deck": "Physics", "steps": [["tap", 0.5, 0.4]]},
     {"name": "answer thin bar", "deck": "Physics", "extras": "--ei barHeight 24", "steps": [["tap", 0.5, 0.4]]},
     {"name": "answer thick bar", "deck": "Physics", "extras": "--ei barHeight 46", "steps": [["tap", 0.5, 0.4]]},
     # The round buttons, also where they touch the edge (the largest always do), and their drawn tap area.
-    round_settings("button style", "^Button style$"),
-    round_settings("round button size", "^Button size$", "--ei roundSize 60 --ei roundDistance 0", at_edge=True),
-    round_settings("round button distance", "^Distance to edge$", "--ei roundDistance 0", at_edge=True),
-    round_settings("round tap area", "^Tap area$", "--ei roundSize 60 --ei roundDistance 0 --ei roundTapExtra 24", at_edge=True),
-    round_settings("round tap area, small buttons", "^Tap area$", "--ei roundSize 32 --ei roundDistance 2 --ei roundTapExtra 24"),
+    round_settings("button style", "STYLE"),
+    round_settings("round button size", "ROUNDSIZE", "--ei roundSize 60 --ei roundDistance 0", at_edge=True),
+    round_settings("round button distance", "ROUNDDISTANCE", "--ei roundDistance 0", at_edge=True),
+    round_settings("round tap area", "ROUNDTAPAREA", "--ei roundSize 60 --ei roundDistance 0 --ei roundTapExtra 24", at_edge=True),
+    round_settings("round tap area, small buttons", "ROUNDTAPAREA", "--ei roundSize 32 --ei roundDistance 2 --ei roundTapExtra 24"),
     round_answer("round buttons"),
     round_answer("small round buttons", "--ei roundSize 32 --ei roundDistance 2"),
     round_answer("round buttons at the edge", "--ei roundDistance 0", at_edge=True),
@@ -114,6 +116,11 @@ MARGIN = 0.01        # fraction of the radius
 BAND = 0.6           # rows checked: |y - centre| <= BAND * radius
 TOLERANCE = 28       # max channel difference that still counts as background (JPEG-free PNG, so only AA noise)
 BAR_HALF_ANGLE = 63  # the rating bar's reach to each side of the lowest point (GRADE_ARC_HALF), and its smoothed end
+# The same for grey pixels below the band: card text scrolls out through the edge under the round buttons there, faded.
+# On the circle itself text and fade are both half covered (smoothed edge), so up to 255 * a * (1 - 0.92 * a) = 69 is
+# left. The buttons are coloured, so TOLERANCE still counts for them.
+FADED_TOLERANCE = 72
+GREY = 6             # max difference between the channels of a grey pixel
 MIN_PIXELS = 4       # fewer offending pixels are rounding noise of an edge that just touches the band
 SURFACE_AT = 0.98    # where surface() looks for the colour, fraction of the radius: outside the labels' reach
 STEP = 0.25          # scroll step, fraction of the display
@@ -159,7 +166,9 @@ def outside(img, round_buttons=False, at_edge=False):
         xs = [x for x in range(w) if abs(x - cx) > half]
         for x in xs:
             p = px[x, y]
-            if max(abs(p[0] - bg[0]), abs(p[1] - bg[1]), abs(p[2] - bg[2])) > TOLERANCE \
+            faded_text = dy > BAND * r and max(p) - min(p) <= GREY
+            tolerance = FADED_TOLERANCE if faded_text else TOLERANCE
+            if max(abs(p[0] - bg[0]), abs(p[1] - bg[1]), abs(p[2] - bg[2])) > tolerance \
                     and (round_buttons or not surface(px, x, y, cx, cy, min(w, h) / 2, bg)):
                 bad.append((x, y))
     return bad
