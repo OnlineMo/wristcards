@@ -8,6 +8,8 @@ Needs the anki Python package (server-side checks act as a second Anki client) a
 The app's own collection is read by pulling it from the device and querying it with sqlite3.
 The setup relay is a local one (`wrangler dev` in relay/, e.g. http://127.0.0.1:8787); without it the steps of "Set up
 on phone" fail. They also need Node (ci/setup_send.mjs plays the phone) and the Python packages zxing-cpp and Pillow.
+FLOW_PART=sync or FLOW_PART=ui runs only that part of the steps (two CI jobs, see tests.yml), after the first ones, which
+both need; without it all of them. So no step may rely on what a step of the other part leaves behind.
 Checks use the UI tree (uiautomator dump), never screenshots: shown texts and image descriptions. The one exception is
 the QR code of "Set up on phone", which is scanned from a screenshot.
 """
@@ -50,6 +52,11 @@ REVIEWS = "type between 0 and 3"
 # Display of every emulator in the workflow (wearos_large_round), as in the taps below.
 SIZE = 454
 passed, failed, skipped = 0, 0, 0
+PARTS = ("sync", "ui")
+PART = os.environ.get("FLOW_PART")
+if PART and PART not in PARTS:
+    sys.exit(f"Unknown FLOW_PART {PART!r}; known: {PARTS}")
+part = None  # the part the next steps belong to; None: they run in both
 
 
 class Failure(Exception):
@@ -189,6 +196,8 @@ def server_revlog_count():
 
 def step(name, fn):
     global passed, failed, skipped
+    if PART and part and part != PART:
+        return
     t = time.time()
     try:
         fn()
@@ -1925,9 +1934,14 @@ def orientation_auto_rotate():
 
 SDK = int(sh("getprop ro.build.version.sdk").strip())
 sh("cmd wifi set-wifi-enabled enabled >/dev/null 2>&1; cmd wifi connect-network AndroidWifi open >/dev/null 2>&1; true")
+# Keep the screen on: on the charger a watch goes to its charging screen, which lies over the app and takes the taps.
+sh("svc power stayon true; input keyevent WAKEUP")
+# Gboard may ask for the contacts the first time it opens, and its dialog would cover the form being filled in.
+sh("pm grant com.google.android.inputmethod.latin android.permission.READ_CONTACTS >/dev/null 2>&1; true")
 print("Android", sh("getprop ro.build.version.release").strip(), "| server", ENDPOINT, flush=True)
 step("upload demo collection to the server", upload_demo)
 step("first start downloads the collection", first_sync)
+part = "sync"
 step("main activity has no native title bar", native_title_bar_hidden)
 step("content stays clear of the system bars", clear_of_system_bars)
 step("cloze shows a gap, then the answer", cloze)
@@ -1945,6 +1959,7 @@ step("background sync brings changes from elsewhere", background_sync)
 step("eye button shows and hides the password", password_eye)
 step("a failed sign-in shows and logs only its error class", failed_sign_in)
 step("a server cannot move the sync to another address", endpoint_switch_refused)
+part = "ui"
 step("phone setup: declining keeps the watch signed out", with_relay(phone_setup_declined))
 step("phone setup: a wrong key is refused, a new code is really new", with_relay(phone_setup_wrong_key))
 step("phone setup: signs in and syncs, leaves no secrets behind", with_relay(phone_setup_signs_in))

@@ -163,14 +163,21 @@ jobs:
           # android-11-watch: Android 11 without Wear OS, like the OPPO watch from #39/#41: a plain image on the same
           # square 454 x 454 display at 320 dpi (the Wear profile also leaves out the navigation bar, as on that watch);
           # it has a status bar and a lock screen; back is only the back key.
+          # Each of these systems has two jobs of about the same length, "part" in ci/flow_test.py: -sync with the gesture
+          # test, sync and signing in, -ui with the setup on the phone, the tips and the rating buttons.
           # round-*: every list scrolled through on one watch size, nothing may lie outside the round display
           # (ci/round_test.py); one runner per size. "round" is the name in DISPLAYS there: a new size needs a job here.
           all='[
-            {"name": "wear-os-7", "api": "37.0", "tag": "android-wear-signed"},
-            {"name": "wear-os-5", "api": "34", "tag": "android-wear"},
-            {"name": "wear-os-4", "api": "33", "tag": "android-wear"},
-            {"name": "wear-os-3", "api": "30", "tag": "android-wear", "arch": "x86"},
-            {"name": "android-11-watch", "api": "30", "tag": "default"},
+            {"name": "wear-os-7-sync", "api": "37.0", "tag": "android-wear-signed", "part": "sync"},
+            {"name": "wear-os-7-ui", "api": "37.0", "tag": "android-wear-signed", "part": "ui"},
+            {"name": "wear-os-5-sync", "api": "34", "tag": "android-wear", "part": "sync"},
+            {"name": "wear-os-5-ui", "api": "34", "tag": "android-wear", "part": "ui"},
+            {"name": "wear-os-4-sync", "api": "33", "tag": "android-wear", "part": "sync"},
+            {"name": "wear-os-4-ui", "api": "33", "tag": "android-wear", "part": "ui"},
+            {"name": "wear-os-3-sync", "api": "30", "tag": "android-wear", "arch": "x86", "part": "sync"},
+            {"name": "wear-os-3-ui", "api": "30", "tag": "android-wear", "arch": "x86", "part": "ui"},
+            {"name": "android-11-watch-sync", "api": "30", "tag": "default", "part": "sync"},
+            {"name": "android-11-watch-ui", "api": "30", "tag": "default", "part": "ui"},
             {"name": "round-192", "api": "37.0", "tag": "android-wear-signed", "round": "192 dp"},
             {"name": "round-192-large-font", "api": "37.0", "tag": "android-wear-signed", "round": "192 dp, 130 % font"},
             {"name": "round-227", "api": "37.0", "tag": "android-wear-signed", "round": "227 dp"}
@@ -194,9 +201,13 @@ jobs:
               if [ -z "$words" ]; then
                 names=$(jq -r '.[].name' <<< "$all")
               else
-                names=$(tr ' ' '\n' <<< "$words" | grep -v '^$' || true)
-                for n in $names; do
-                  if ! jq -e --arg n "$n" 'any(.[]; .name == $n)' <<< "$all" > /dev/null; then
+                # A job's name, or the beginning of several: "wear-os-7" for both of its jobs, "round" for every size.
+                names=''
+                for n in $(tr ' ' '\n' <<< "$words" | grep -v '^$' || true); do
+                  found=$(jq -r --arg n "$n" '[.[].name] | if index($n) then $n
+                    else .[] | select(startswith($n + "-")) end' <<< "$all")
+                  names+="$found"$'\n'
+                  if [ -z "$found" ]; then
                     known=$(jq -r '[.[].name] | join(", ")' <<< "$all")
                     echo "Unknown emulator job \"$n\"; known: $known" >&2
                     react confused
@@ -528,12 +539,14 @@ jobs:
             adb shell cmd locale set-app-locales de.mcdax.wristcards --locales en-US
           fi
       - name: Gesture test
-        if: ${{ !matrix.round }}
+        if: ${{ matrix.part == 'sync' }}
         shell: bash
         run: python3 ci/swipe_test.py emulator-5554 Spanish | tee swipe-test.log
       - name: Flow test
         if: ${{ !matrix.round && (success() || failure()) }}
         shell: bash
+        env:
+          FLOW_PART: ${{ matrix.part }}
         run: /tmp/anki/bin/python -u ci/flow_test.py emulator-5554 http://127.0.0.1:27701/ ci:ci /tmp/demo/collection.anki2 ${{ steps.relay.outputs.url }} | tee flow-test.log
       - name: Round display test
         if: ${{ matrix.round }}
