@@ -2,6 +2,7 @@
 """Round display test: nothing the app draws may lie outside the round display, at any scroll position.
 
 Usage: round_test.py <adb serial> <apk> <demo collection.anki2> [output dir for failure images]
+ROUND_DISPLAY=<name in DISPLAYS> tests only that display (one CI job each, see tests.yml); without it all of them.
 Needs Pillow. Uses the setup of ci/screens.py (fresh install, demo collection, sync off, English UI).
 
 Google Play rejected 1.0.0 and 1.0.1 for content "cut off by the screen edges" on round watches; 1.0.1 was only
@@ -200,11 +201,15 @@ def main():
     serial, apk, demo = sys.argv[1:4]
     out = sys.argv[4] if len(sys.argv) > 4 else "."
     os.makedirs(out, exist_ok=True)
+    only = os.environ.get("ROUND_DISPLAY")
+    displays = [d for d in DISPLAYS if not only or d["name"] == only]
+    if not displays:
+        sys.exit(f"Unknown ROUND_DISPLAY {only!r}; known: {[d['name'] for d in DISPLAYS]}")
     screens.SERIAL = serial
     screens.install(apk, demo)
     failures, checked = [], 0
     try:
-        for display in DISPLAYS:
+        for display in displays:
             size = display["size"]
             screens.set_display(display)
             for screen in SCREENS:

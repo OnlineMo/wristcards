@@ -58,7 +58,7 @@ The debug build can contain a built-in test account from `local.properties` (`sy
 - `./gradlew testDebugUnitTest` runs the JVM unit tests.
 - The **Tests** workflow runs the unit tests, Android lint and the build on every push to a pull request, and
   the emulator tests on a `/test` comment (all of them, the merge gate; `/test <job>` for single ones:
-  `wear-os-7`, `wear-os-5`, `wear-os-4`, `wear-os-3`, `android-11-watch`, `round-display`) or from the
+  `wear-os-7`, `wear-os-5`, `wear-os-4`, `wear-os-3`, `android-11-watch`, `round-192`, `round-192-large-font`, `round-227`) or from the
   Actions tab; docs-only changes pass without a run. The emulator tests boot Wear OS 7, 5, 4 and 3 emulators and
   one with Android 11 without Wear OS, install
   the debug build with a demo collection ([ci/make_demo_collection.py](ci/make_demo_collection.py)) and drive the
