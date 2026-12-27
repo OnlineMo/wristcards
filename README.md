@@ -23,14 +23,14 @@ Not affiliated with Ankitects or AnkiDroid. "Anki" is a trademark of Ankitects P
 <tr><td align="center" width="33%"><img src="docs/screenshots/07-image.png" width="170" alt="Image card"><br><sub>Image card</sub></td><td align="center" width="33%"><img src="docs/screenshots/08-complication.png" width="170" alt="Complication"><br><sub>Complication</sub></td><td align="center" width="33%"><img src="docs/screenshots/09-phone-sign-in.png" width="170" alt="Sign in with your phone"><br><sub>Sign in with your phone</sub></td></tr>
 </table>
 
-**Highly configurable:** choose how many answer buttons you see, which ones, in which order and how tall. Or none, and grade by swipe or double tap.
+**Highly configurable:** choose how many answer buttons you see, which ones, in which order and how tall. As a bar along the edge or as separate round buttons, whose size, distance to the edge and tap area you set, and as transparent as you like. Or none, and grade by swipe or double tap.
 
 <img src="docs/screenshots/highly-configurable.png" width="720" alt="Eight watches with different answer buttons: four, taller, slimmer, three, two, another order, one and none">
 
 ## Features
 
 - Native card rendering (no WebView): cloze, images, audio, Image Occlusion (native and Enhanced), Ultimate Geography
-- Grade buttons with words and next interval along the edge of the display; choose which, their order and height, or none
+- Grade buttons with words and next interval, as a bar along the edge of the display or as round buttons; choose which, their order, size, distance to the edge, tap area and transparency, or none
 - Grading by swipe (left = Again, right = Good, both can be changed or turned off), optionally by double tap, undo
 - Sign in from your phone: scan the QR code on the watch and enter your account in the browser. It is end-to-end
   encrypted between phone and watch; signing in on the watch works too

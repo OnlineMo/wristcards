@@ -47,6 +47,15 @@
     <string name="set_tap_extra">Area di tocco</string>
     <string name="tap_extra_smaller">Più piccola</string>
     <string name="tap_extra_larger">Più grande</string>
+    <string name="set_button_style">Stile pulsanti</string>
+    <string name="style_bar">Barra sul bordo</string>
+    <string name="style_round">Pulsanti rotondi</string>
+    <string name="set_round_size">Dimensione pulsanti</string>
+    <string name="size_smaller">Più piccola</string>
+    <string name="size_larger">Più grande</string>
+    <string name="set_round_distance">Distanza dal bordo</string>
+    <string name="set_transparency">Trasparenza</string>
+    <string name="transparency_value">%1$d%%</string>
     <string name="buttons_order_hint">Attivali nell\'ordine che vuoi, da sinistra a destra.</string>
     <string name="buttons_position">Posizione %1$d</string>
     <string name="buttons_all_off">Disattiva tutti</string>

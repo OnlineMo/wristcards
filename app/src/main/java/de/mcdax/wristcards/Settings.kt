@@ -24,11 +24,23 @@ enum class SwipeAction { NONE, AGAIN, HARD, GOOD, EASY }
 /** The four ratings, in Anki's order: the ordinal is the index ReviewSession.rate and the intervals use. */
 enum class Grade { AGAIN, HARD, GOOD, EASY }
 
+/** The rating buttons as one bar along the edge of the display, or as separate round buttons. */
+enum class GradeStyle { BAR, ROUND }
+
 /** Height of the rating bar in dp, see [AppSettings.gradeBarHeight]. */
 internal val GRADE_BAR_HEIGHTS = 24..46
 
 /** Room above the rating bar that takes taps for its buttons, in dp, see [AppSettings.gradeTapExtra]. */
 internal val GRADE_TAP_EXTRAS = 0..24
+
+/** Size of the round rating buttons in dp, see [AppSettings.roundButtonSize]. The display may not have room for the largest. */
+internal val ROUND_BUTTON_SIZES = 32..60
+
+/** Distance of the round rating buttons to the edge in dp, see [AppSettings.roundButtonDistance]. At 0 they touch it. */
+internal val ROUND_BUTTON_DISTANCES = 0..24
+
+/** Transparency of the rating buttons in percent, see [AppSettings.gradeTransparency]. At 100 they are invisible, but still take taps. */
+internal val GRADE_TRANSPARENCIES = 0..100
 
 enum class MediaMode { ALL, NONE }
 
@@ -54,6 +66,18 @@ data class AppSettings(
     val gradeBarHeight: Int = 35,
     // How many dp around the bar as drawn taps still count for its buttons, within GRADE_TAP_EXTRAS
     val gradeTapExtra: Int = 0,
+    // How far the card shows through the bar, in percent, within GRADE_TRANSPARENCIES
+    val gradeBarTransparency: Int = 0,
+    // Bar or round buttons. Each style keeps its own values, so trying out the other one loses nothing.
+    val gradeStyle: GradeStyle = GradeStyle.BAR,
+    // Width of a round button in dp, within ROUND_BUTTON_SIZES; what fits is decided by fitRoundButtons
+    val roundButtonSize: Int = 40,
+    // How many dp the round buttons are away from the edge, within ROUND_BUTTON_DISTANCES
+    val roundButtonDistance: Int = 4,
+    // As gradeTapExtra, for the round buttons: the gaps between them take taps, and with 40 dp they get Wear's 48 dp
+    val roundButtonTapExtra: Int = 4,
+    // As gradeBarTransparency, for the round buttons
+    val roundButtonTransparency: Int = 0,
     // Words (Again/Hard/Good/Easy) on the buttons; off = only times or symbols
     val showButtonLabels: Boolean = true,
     val showIntervals: Boolean = true,
@@ -108,7 +132,7 @@ class SettingsStore private constructor(context: Context) {
     }
 
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-    private val state = MutableStateFlow(read(prefs))
+    private val state = MutableStateFlow(readSettings(prefs))
 
     val flow: StateFlow<AppSettings> = state.asStateFlow()
     val current: AppSettings get() = state.value
@@ -117,7 +141,7 @@ class SettingsStore private constructor(context: Context) {
     fun update(change: (AppSettings) -> AppSettings) {
         val next = change(state.value)
         if (next == state.value) return
-        write(next)
+        writeSettings(prefs, next)
         state.value = next
     }
 
@@ -125,48 +149,54 @@ class SettingsStore private constructor(context: Context) {
     fun preview(change: (AppSettings) -> AppSettings) {
         state.value = change(state.value)
     }
-
-    private fun write(s: AppSettings) {
-        fun Set<Long>.str() = mapTo(HashSet()) { it.toString() }
-        prefs.edit()
-            .putString("fontSize", s.fontSize.name)
-            .putString("extraMode", s.extraMode.name)
-            .putString("audioMode", s.audioMode.name)
-            .putString("audioOutput", s.audioOutput.name)
-            .putBoolean("vibrateOnRate", s.vibrateOnRate)
-            .putBoolean("vibrateOnDeckDone", s.vibrateOnDeckDone)
-            .putString("swipeLeft", s.swipeLeft.name)
-            .putString("swipeRight", s.swipeRight.name)
-            .putInt("ratedNoteSeconds", s.ratedNoteSeconds)
-            .putString("doubleTap", s.doubleTap.name)
-            .putString("gradeButtons", s.gradeButtons.joinToString(",") { it.name })
-            .putInt("gradeBarHeight", s.gradeBarHeight)
-            .putInt("gradeTapExtra", s.gradeTapExtra)
-            // Replaced by gradeButtons, see parseGradeButtons.
-            .remove("twoButtons")
-            .putBoolean("showButtonLabels", s.showButtonLabels)
-            .putBoolean("showIntervals", s.showIntervals)
-            .putBoolean("showScrollbar", s.showScrollbar)
-            .putBoolean("showLegend", s.showLegend)
-            .putBoolean("keepScreenOn", s.keepScreenOn)
-            .putBoolean("lockOrientation", s.lockOrientation)
-            .putBoolean("hideStatusBar", s.hideStatusBar)
-            .putBoolean("syncOnOpen", s.syncOnOpen)
-            .putBoolean("syncOnDeckExit", s.syncOnDeckExit)
-            .putBoolean("backgroundSync", s.backgroundSync)
-            .putBoolean("cellularSync", s.cellularSync)
-            .putString("mediaMode", s.mediaMode.name)
-            .putBoolean("confirmExit", s.confirmExit)
-            .putBoolean("hideEmptyDecks", s.hideEmptyDecks)
-            .putStringSet("pinnedDecks", s.pinnedDecks.str())
-            .putStringSet("hiddenDecks", s.hiddenDecks.str())
-            .putBoolean("collapseSubdecks", s.collapseSubdecks)
-            .putStringSet("toggledDecks", s.toggledDecks.str())
-            .apply()
-    }
 }
 
-private fun read(p: SharedPreferences): AppSettings {
+internal fun writeSettings(p: SharedPreferences, s: AppSettings) {
+    fun Set<Long>.str() = mapTo(HashSet()) { it.toString() }
+    p.edit()
+        .putString("fontSize", s.fontSize.name)
+        .putString("extraMode", s.extraMode.name)
+        .putString("audioMode", s.audioMode.name)
+        .putString("audioOutput", s.audioOutput.name)
+        .putBoolean("vibrateOnRate", s.vibrateOnRate)
+        .putBoolean("vibrateOnDeckDone", s.vibrateOnDeckDone)
+        .putString("swipeLeft", s.swipeLeft.name)
+        .putString("swipeRight", s.swipeRight.name)
+        .putInt("ratedNoteSeconds", s.ratedNoteSeconds)
+        .putString("doubleTap", s.doubleTap.name)
+        .putString("gradeButtons", s.gradeButtons.joinToString(",") { it.name })
+        .putInt("gradeBarHeight", s.gradeBarHeight)
+        .putInt("gradeTapExtra", s.gradeTapExtra)
+        .putInt("gradeBarTransparency", s.gradeBarTransparency)
+        .putString("gradeStyle", s.gradeStyle.name)
+        .putInt("roundButtonSize", s.roundButtonSize)
+        .putInt("roundButtonDistance", s.roundButtonDistance)
+        .putInt("roundButtonTapExtra", s.roundButtonTapExtra)
+        .putInt("roundButtonTransparency", s.roundButtonTransparency)
+        // Replaced by gradeButtons, see parseGradeButtons.
+        .remove("twoButtons")
+        .putBoolean("showButtonLabels", s.showButtonLabels)
+        .putBoolean("showIntervals", s.showIntervals)
+        .putBoolean("showScrollbar", s.showScrollbar)
+        .putBoolean("showLegend", s.showLegend)
+        .putBoolean("keepScreenOn", s.keepScreenOn)
+        .putBoolean("lockOrientation", s.lockOrientation)
+        .putBoolean("hideStatusBar", s.hideStatusBar)
+        .putBoolean("syncOnOpen", s.syncOnOpen)
+        .putBoolean("syncOnDeckExit", s.syncOnDeckExit)
+        .putBoolean("backgroundSync", s.backgroundSync)
+        .putBoolean("cellularSync", s.cellularSync)
+        .putString("mediaMode", s.mediaMode.name)
+        .putBoolean("confirmExit", s.confirmExit)
+        .putBoolean("hideEmptyDecks", s.hideEmptyDecks)
+        .putStringSet("pinnedDecks", s.pinnedDecks.str())
+        .putStringSet("hiddenDecks", s.hiddenDecks.str())
+        .putBoolean("collapseSubdecks", s.collapseSubdecks)
+        .putStringSet("toggledDecks", s.toggledDecks.str())
+        .apply()
+}
+
+internal fun readSettings(p: SharedPreferences): AppSettings {
     val d = AppSettings()
     // Unknown values (e.g. after a rename) silently fall back to the default.
     fun <E : Enum<E>> enum(key: String, default: E, values: Array<E>) =
@@ -200,6 +230,12 @@ private fun read(p: SharedPreferences): AppSettings {
         gradeButtons = parseGradeButtons(p.getString("gradeButtons", null), twoButtons = p.getBoolean("twoButtons", false)),
         gradeBarHeight = p.getInt("gradeBarHeight", d.gradeBarHeight).coerceIn(GRADE_BAR_HEIGHTS),
         gradeTapExtra = p.getInt("gradeTapExtra", d.gradeTapExtra).coerceIn(GRADE_TAP_EXTRAS),
+        gradeBarTransparency = p.getInt("gradeBarTransparency", d.gradeBarTransparency).coerceIn(GRADE_TRANSPARENCIES),
+        gradeStyle = enum("gradeStyle", d.gradeStyle, GradeStyle.entries.toTypedArray()),
+        roundButtonSize = p.getInt("roundButtonSize", d.roundButtonSize).coerceIn(ROUND_BUTTON_SIZES),
+        roundButtonDistance = p.getInt("roundButtonDistance", d.roundButtonDistance).coerceIn(ROUND_BUTTON_DISTANCES),
+        roundButtonTapExtra = p.getInt("roundButtonTapExtra", d.roundButtonTapExtra).coerceIn(GRADE_TAP_EXTRAS),
+        roundButtonTransparency = p.getInt("roundButtonTransparency", d.roundButtonTransparency).coerceIn(GRADE_TRANSPARENCIES),
         showButtonLabels = p.getBoolean("showButtonLabels", d.showButtonLabels),
         showIntervals = p.getBoolean("showIntervals", d.showIntervals),
         showScrollbar = p.getBoolean("showScrollbar", d.showScrollbar),
@@ -240,6 +276,19 @@ internal fun parseGradeButtons(stored: String?, twoButtons: Boolean = false): Li
 /** Takes [grade] out, or adds it as the last button: switching them on one after the other gives the order. */
 internal fun List<Grade>.toggle(grade: Grade): List<Grade> = if (grade in this) this - grade else this + grade
 
+/** Transparency of the rating buttons in the chosen style, in percent. */
+internal val AppSettings.gradeTransparency: Int
+    get() = when (gradeStyle) {
+        GradeStyle.BAR -> gradeBarTransparency
+        GradeStyle.ROUND -> roundButtonTransparency
+    }
+
+/** These settings with another [gradeTransparency]; the other style keeps its own. */
+internal fun AppSettings.withGradeTransparency(percent: Int): AppSettings = when (gradeStyle) {
+    GradeStyle.BAR -> copy(gradeBarTransparency = percent)
+    GradeStyle.ROUND -> copy(roundButtonTransparency = percent)
+}
+
 /** [value] moved by [steps], kept within the [range] the setting allows. */
 internal fun stepWithin(range: IntRange, value: Int, steps: Int): Int = (value + steps).coerceIn(range)
 
@@ -254,12 +303,31 @@ internal fun crownSteps(turned: Float, perStep: Float): Pair<Int, Float> {
 
 /**
  * Settings of the debug extras for screenshots: [height] of the rating bar, [tapExtra] around it, [buttons] as stored (any other word, e.g.
- * "none", leaves no button), [swipes] false switches grading by swipe off. Null = as set.
+ * "none", leaves no button), [swipes] false switches grading by swipe off. [round] shows the round buttons (true) or
+ * the bar (false), with their size, distance and tap area; [transparency] is that of the style shown. Null = as set.
  */
-internal fun AppSettings.withDebugExtras(height: Int?, buttons: String?, swipes: Boolean?, tapExtra: Int? = null): AppSettings = copy(
+internal fun AppSettings.withDebugExtras(
+    height: Int?,
+    buttons: String?,
+    swipes: Boolean?,
+    tapExtra: Int? = null,
+    round: Boolean? = null,
+    roundSize: Int? = null,
+    roundDistance: Int? = null,
+    roundTapExtra: Int? = null,
+    transparency: Int? = null,
+): AppSettings = copy(
     gradeBarHeight = height?.coerceIn(GRADE_BAR_HEIGHTS) ?: gradeBarHeight,
     gradeTapExtra = tapExtra?.coerceIn(GRADE_TAP_EXTRAS) ?: gradeTapExtra,
+    gradeStyle = when (round) {
+        null -> gradeStyle
+        true -> GradeStyle.ROUND
+        false -> GradeStyle.BAR
+    },
+    roundButtonSize = roundSize?.coerceIn(ROUND_BUTTON_SIZES) ?: roundButtonSize,
+    roundButtonDistance = roundDistance?.coerceIn(ROUND_BUTTON_DISTANCES) ?: roundButtonDistance,
+    roundButtonTapExtra = roundTapExtra?.coerceIn(GRADE_TAP_EXTRAS) ?: roundButtonTapExtra,
     gradeButtons = buttons?.let { parseGradeButtons(it) } ?: gradeButtons,
     swipeLeft = if (swipes == false) SwipeAction.NONE else swipeLeft,
     swipeRight = if (swipes == false) SwipeAction.NONE else swipeRight,
-)
+).let { s -> transparency?.let { s.withGradeTransparency(it.coerceIn(GRADE_TRANSPARENCIES)) } ?: s }

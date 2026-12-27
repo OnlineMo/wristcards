@@ -47,6 +47,15 @@
     <string name="set_tap_extra">Tikgebied</string>
     <string name="tap_extra_smaller">Kleiner</string>
     <string name="tap_extra_larger">Groter</string>
+    <string name="set_button_style">Knopstijl</string>
+    <string name="style_bar">Balk langs de rand</string>
+    <string name="style_round">Ronde knoppen</string>
+    <string name="set_round_size">Knopgrootte</string>
+    <string name="size_smaller">Kleiner</string>
+    <string name="size_larger">Groter</string>
+    <string name="set_round_distance">Afstand tot rand</string>
+    <string name="set_transparency">Transparantie</string>
+    <string name="transparency_value">%1$d%%</string>
     <string name="buttons_order_hint">Zet ze aan in de gewenste volgorde, van links naar rechts.</string>
     <string name="buttons_position">Positie %1$d</string>
     <string name="buttons_all_off">Alles uit</string>

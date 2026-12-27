@@ -12,6 +12,9 @@ off. A frame fails if such pixels lie outside the circle shrunk by MARGIN (a sma
 whose panel is a little smaller relative to the layout than the emulator's).
 Exception: the rating bar's plain surface may run through that band up to the edge of the display (surface());
 labels and lines on it may not, and nothing may be drawn beyond the edge.
+Screens with the round rating buttons ("round_buttons") are checked without that exception and down to the lowest
+row: those buttons lie below the band of rows that counts elsewhere. Where they are set to touch the edge
+("at_edge"), they may use the safety band too, but only in the lower half and never beyond the edge itself.
 Only the band of rows within BAND of the radius around the centre counts: at the top and bottom, list content
 scrolls in and out through the edge, which every scrolling list does and the review accepts. What Play
 rejected were items cut off at the sides (an item at about half the radius above the centre poking out right).
@@ -37,6 +40,25 @@ DISPLAYS = [
     {"name": "227 dp", "size": 454, "density": 320, "font": 1.0},
 ]
 TO_SETTINGS = [["swipe", 0.5, 0.85, 0.5, 0.2, 1500]] * 4 + [["tap_text", "Settings"]]
+ROUND_BUTTONS = "--ez roundButtons true"
+
+
+def settings_page(name, page, steps=(), **more):
+    """A settings page, opened directly (debugRoute): swiping and tapping through the settings takes a minute each time."""
+    return {"name": f"settings {name}", "route": f"settings/page/{page}", "steps": list(steps), **more}
+
+
+def round_settings(name, page, extras="", at_edge=False):
+    """A page of the round buttons' settings."""
+    return settings_page(name, page, round_buttons=True, at_edge=at_edge, extras=f"{ROUND_BUTTONS} {extras}".strip(),
+                         shows=r"^Good, ")
+
+
+def round_answer(name, extras="", at_edge=False):
+    return {"name": f"answer {name}", "round_buttons": True, "at_edge": at_edge, "deck": "Physics",
+            "extras": f"{ROUND_BUTTONS} {extras}".strip(), "steps": [["tap", 0.5, 0.4]], "shows": r"^Good, "}
+
+
 SCREENS = [
     {"name": "sign in", "signed_out": True, "steps": [["tap_text", "^Sign in( on watch)?$"]]},
     {"name": "welcome", "signed_out": True, "steps": [], "shows": r"^Set up on phone$"},
@@ -48,22 +70,30 @@ SCREENS = [
     {"name": "deck list", "steps": []},
     {"name": "sync conflict", "extras": "--ez conflict true", "steps": []},
     {"name": "settings", "steps": TO_SETTINGS},
-    {"name": "settings cards", "steps": TO_SETTINGS + [["tap_text", "^Cards$"]]},
-    {"name": "settings text size", "steps": TO_SETTINGS + [["tap_text", "^Cards$"], ["tap_text", "^Card text size$"]]},
-    {"name": "settings rating", "steps": TO_SETTINGS + [["tap_text", "^Rating$"]]},
-    {"name": "settings rating buttons",
-     "steps": TO_SETTINGS + [["tap_text", "^Rating$"], ["tap_text", "^Answer buttons$"]]},
-    {"name": "settings button height",
-     "steps": TO_SETTINGS + [["tap_text", "^Rating$"], ["tap_text", "^Button height$"]]},
-    {"name": "settings tap area", "extras": "--ei barHeight 46 --ei tapExtra 24",
-     "steps": TO_SETTINGS + [["tap_text", "^Rating$"], ["tap_text", "^Tap area$"]]},
-    {"name": "settings sound", "steps": TO_SETTINGS + [["tap_text", "^Sound$"]]},
-    {"name": "settings sync", "steps": TO_SETTINGS + [["tap_text", "^Sync$"]]},
-    {"name": "settings account", "steps": TO_SETTINGS + [["tap_text", "^Sync$"], ["tap_text", "^Server & account$"]]},
-    {"name": "settings deck list", "steps": TO_SETTINGS + [["tap_text", "^Deck list$"]]},
+    settings_page("cards", "CARDS"),
+    settings_page("text size", "CARDS", [["tap_text", "^Card text size$"]]),
+    settings_page("rating", "RATING"),
+    settings_page("rating buttons", "BUTTONS"),
+    settings_page("button height", "HEIGHT"),
+    settings_page("tap area", "TAPAREA", extras="--ei barHeight 46 --ei tapExtra 24"),
+    settings_page("sound", "SOUND"),
+    settings_page("sync", "SYNC"),
+    settings_page("account", "SYNC", [["tap_text", "^Server & account$"]]),
+    settings_page("deck list", "DECKS"),
     {"name": "answer", "deck": "Physics", "steps": [["tap", 0.5, 0.4]]},
     {"name": "answer thin bar", "deck": "Physics", "extras": "--ei barHeight 24", "steps": [["tap", 0.5, 0.4]]},
     {"name": "answer thick bar", "deck": "Physics", "extras": "--ei barHeight 46", "steps": [["tap", 0.5, 0.4]]},
+    # The round buttons, also where they touch the edge (the largest always do), and their drawn tap area.
+    round_settings("button style", "STYLE"),
+    round_settings("round button size", "ROUNDSIZE", "--ei roundSize 60 --ei roundDistance 0", at_edge=True),
+    round_settings("round button distance", "ROUNDDISTANCE", "--ei roundDistance 0", at_edge=True),
+    round_settings("round tap area", "ROUNDTAPAREA", "--ei roundSize 60 --ei roundDistance 0 --ei roundTapExtra 24", at_edge=True),
+    round_settings("round tap area, small buttons", "ROUNDTAPAREA", "--ei roundSize 32 --ei roundDistance 2 --ei roundTapExtra 24"),
+    round_answer("round buttons"),
+    round_answer("small round buttons", "--ei roundSize 32 --ei roundDistance 2"),
+    round_answer("round buttons at the edge", "--ei roundDistance 0", at_edge=True),
+    round_answer("largest round buttons", "--ei roundSize 60 --ei roundDistance 0", at_edge=True),
+    round_answer("two round buttons", "--ei roundSize 60 --ei roundDistance 2 --es gradeButtons AGAIN,GOOD"),
     # Intro tips (ci/tips.py): text, arrows and rings must stay inside the display too.
     # "shows": the tip's first line, so a screen without its tip fails instead of passing as an empty check.
     {"name": "tip deck list", "tips": ["decks"], "hints_seen": True, "steps": [], "shows": r"^Tap a deck to study"},
@@ -86,6 +116,11 @@ MARGIN = 0.01        # fraction of the radius
 BAND = 0.6           # rows checked: |y - centre| <= BAND * radius
 TOLERANCE = 28       # max channel difference that still counts as background (JPEG-free PNG, so only AA noise)
 BAR_HALF_ANGLE = 63  # the rating bar's reach to each side of the lowest point (GRADE_ARC_HALF), and its smoothed end
+# The same for grey pixels below the band: card text scrolls out through the edge under the round buttons there, faded.
+# On the circle itself text and fade are both half covered (smoothed edge), so up to 255 * a * (1 - 0.92 * a) = 69 is
+# left. The buttons are coloured, so TOLERANCE still counts for them.
+FADED_TOLERANCE = 72
+GREY = 6             # max difference between the channels of a grey pixel
 MIN_PIXELS = 4       # fewer offending pixels are rounding noise of an edge that just touches the band
 SURFACE_AT = 0.98    # where surface() looks for the colour, fraction of the radius: outside the labels' reach
 STEP = 0.25          # scroll step, fraction of the display
@@ -112,8 +147,10 @@ def surface(px, x, y, cx, cy, radius, bg):
     return all(min(a, b) - TOLERANCE <= c <= max(a, b) + TOLERANCE for c, a, b in zip(px[x, y], inner, bg))
 
 
-def outside(img):
-    """Pixels outside the (shrunk) display circle that differ from the background, except surface()."""
+def outside(img, round_buttons=False, at_edge=False):
+    """Pixels outside the (shrunk) display circle that differ from the background, except surface(). With
+    `round_buttons` without that exception, and in all rows from the usual ones down to the bottom; with `at_edge`
+    the circle is not shrunk in the lower half (one pixel more for the smoothed edge)."""
     img = img.convert("RGB")
     w, h = img.size
     cx, cy, r = (w - 1) / 2, (h - 1) / 2, min(w, h) / 2 * (1 - MARGIN)
@@ -122,14 +159,17 @@ def outside(img):
     bad = []
     for y in range(h):
         dy = y - cy
-        if abs(dy) > BAND * r:
+        if dy < -BAND * r or (dy > BAND * r and not round_buttons):
             continue
-        half = math.sqrt(r * r - dy * dy)
+        reach = min(w, h) / 2 + 1 if at_edge and dy > 0 else r
+        half = math.sqrt(max(0, reach * reach - dy * dy))
         xs = [x for x in range(w) if abs(x - cx) > half]
         for x in xs:
             p = px[x, y]
-            if max(abs(p[0] - bg[0]), abs(p[1] - bg[1]), abs(p[2] - bg[2])) > TOLERANCE \
-                    and not surface(px, x, y, cx, cy, min(w, h) / 2, bg):
+            faded_text = dy > BAND * r and max(p) - min(p) <= GREY
+            tolerance = FADED_TOLERANCE if faded_text else TOLERANCE
+            if max(abs(p[0] - bg[0]), abs(p[1] - bg[1]), abs(p[2] - bg[2])) > tolerance \
+                    and (round_buttons or not surface(px, x, y, cx, cy, min(w, h) / 2, bg)):
                 bad.append((x, y))
     return bad
 
@@ -186,7 +226,7 @@ def main():
                         break  # end of the list: the last swipe moved nothing
                     previous = png
                     img = Image.open(io.BytesIO(png))
-                    bad = outside(img)
+                    bad = outside(img, screen.get("round_buttons", False), screen.get("at_edge", False))
                     checked += 1
                     if len(bad) >= MIN_PIXELS:
                         worst = max(worst, len(bad))
