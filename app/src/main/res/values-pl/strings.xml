@@ -50,6 +50,7 @@
     <string name="set_button_style">Styl przycisków</string>
     <string name="style_bar">Pasek przy krawędzi</string>
     <string name="style_round">Okrągłe przyciski</string>
+    <string name="set_bar_fading">Zanikanie do środka</string>
     <string name="set_round_size">Rozmiar przycisków</string>
     <string name="size_smaller">Mniejszy</string>
     <string name="size_larger">Większy</string>

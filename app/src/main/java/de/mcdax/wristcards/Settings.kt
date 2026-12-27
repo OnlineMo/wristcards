@@ -68,6 +68,8 @@ data class AppSettings(
     val gradeTapExtra: Int = 0,
     // How far the card shows through the bar, in percent, within GRADE_TRANSPARENCIES
     val gradeBarTransparency: Int = 0,
+    // The bar's colour runs out towards the card instead of ending at an edge
+    val gradeBarFading: Boolean = false,
     // Bar or round buttons. Each style keeps its own values, so trying out the other one loses nothing.
     val gradeStyle: GradeStyle = GradeStyle.BAR,
     // Width of a round button in dp, within ROUND_BUTTON_SIZES; what fits is decided by fitRoundButtons
@@ -168,6 +170,7 @@ internal fun writeSettings(p: SharedPreferences, s: AppSettings) {
         .putInt("gradeBarHeight", s.gradeBarHeight)
         .putInt("gradeTapExtra", s.gradeTapExtra)
         .putInt("gradeBarTransparency", s.gradeBarTransparency)
+        .putBoolean("gradeBarFading", s.gradeBarFading)
         .putString("gradeStyle", s.gradeStyle.name)
         .putInt("roundButtonSize", s.roundButtonSize)
         .putInt("roundButtonDistance", s.roundButtonDistance)
@@ -231,6 +234,7 @@ internal fun readSettings(p: SharedPreferences): AppSettings {
         gradeBarHeight = p.getInt("gradeBarHeight", d.gradeBarHeight).coerceIn(GRADE_BAR_HEIGHTS),
         gradeTapExtra = p.getInt("gradeTapExtra", d.gradeTapExtra).coerceIn(GRADE_TAP_EXTRAS),
         gradeBarTransparency = p.getInt("gradeBarTransparency", d.gradeBarTransparency).coerceIn(GRADE_TRANSPARENCIES),
+        gradeBarFading = p.getBoolean("gradeBarFading", d.gradeBarFading),
         gradeStyle = enum("gradeStyle", d.gradeStyle, GradeStyle.entries.toTypedArray()),
         roundButtonSize = p.getInt("roundButtonSize", d.roundButtonSize).coerceIn(ROUND_BUTTON_SIZES),
         roundButtonDistance = p.getInt("roundButtonDistance", d.roundButtonDistance).coerceIn(ROUND_BUTTON_DISTANCES),
@@ -304,7 +308,8 @@ internal fun crownSteps(turned: Float, perStep: Float): Pair<Int, Float> {
 /**
  * Settings of the debug extras for screenshots: [height] of the rating bar, [tapExtra] around it, [buttons] as stored (any other word, e.g.
  * "none", leaves no button), [swipes] false switches grading by swipe off. [round] shows the round buttons (true) or
- * the bar (false), with their size, distance and tap area; [transparency] is that of the style shown. Null = as set.
+ * the bar (false), with their size, distance and tap area; [transparency] is that of the style shown, and
+ * [fading] lets the bar's colour run out inwards. Null = as set.
  */
 internal fun AppSettings.withDebugExtras(
     height: Int?,
@@ -316,7 +321,9 @@ internal fun AppSettings.withDebugExtras(
     roundDistance: Int? = null,
     roundTapExtra: Int? = null,
     transparency: Int? = null,
+    fading: Boolean? = null,
 ): AppSettings = copy(
+    gradeBarFading = fading ?: gradeBarFading,
     gradeBarHeight = height?.coerceIn(GRADE_BAR_HEIGHTS) ?: gradeBarHeight,
     gradeTapExtra = tapExtra?.coerceIn(GRADE_TAP_EXTRAS) ?: gradeTapExtra,
     gradeStyle = when (round) {

@@ -50,6 +50,7 @@
     <string name="set_button_style">按鈕樣式</string>
     <string name="style_bar">邊緣列</string>
     <string name="style_round">圓形按鈕</string>
+    <string name="set_bar_fading">向內漸隱</string>
     <string name="set_round_size">按鈕大小</string>
     <string name="size_smaller">縮小</string>
     <string name="size_larger">放大</string>

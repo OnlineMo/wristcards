@@ -50,6 +50,7 @@
     <string name="set_button_style">Style des boutons</string>
     <string name="style_bar">Barre au bord</string>
     <string name="style_round">Boutons ronds</string>
+    <string name="set_bar_fading">Fondu vers l’intérieur</string>
     <string name="set_round_size">Taille des boutons</string>
     <string name="size_smaller">Plus petite</string>
     <string name="size_larger">Plus grande</string>

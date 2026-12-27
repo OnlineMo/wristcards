@@ -50,6 +50,7 @@
     <string name="set_button_style">按钮样式</string>
     <string name="style_bar">边缘条</string>
     <string name="style_round">圆形按钮</string>
+    <string name="set_bar_fading">向内渐隐</string>
     <string name="set_round_size">按钮大小</string>
     <string name="size_smaller">缩小</string>
     <string name="size_larger">放大</string>

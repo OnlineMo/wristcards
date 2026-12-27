@@ -86,6 +86,20 @@ class RatingSettingsTest {
         assertEquals(round.copy(roundButtonTransparency = 100), s.withDebugExtras(null, null, null, round = true, roundSize = 44, roundDistance = 99, roundTapExtra = 0, transparency = 999))
     }
 
+    @Test fun `a fading bar only looks different`() {
+        val s = AppSettings()
+        assertFalse(s.gradeBarFading)
+        val fading = s.withDebugExtras(null, null, null, fading = true)
+        assertEquals(s.copy(gradeBarFading = true), fading)
+        val display = GradeDisplay(227, 227, round = true)
+        assertEquals((s.gradeSpec(display) as GradeBarSpec).copy(fading = true), fading.gradeSpec(display))
+        val round = AppSettings(gradeStyle = GradeStyle.ROUND)
+        assertEquals(round.gradeSpec(display), round.copy(gradeBarFading = true).gradeSpec(display))
+        assertEquals(0f, FADE_SHARES.first(), 0f)
+        assertEquals(1f, FADE_SHARES.last(), 0f)
+        assertEquals(FADE_SHARES.sorted(), FADE_SHARES)
+    }
+
     @Test fun `the transparency belongs to the chosen style and leaves the other one's alone`() {
         val s = AppSettings(gradeBarTransparency = 20, roundButtonTransparency = 70)
         assertEquals(20, s.gradeTransparency)

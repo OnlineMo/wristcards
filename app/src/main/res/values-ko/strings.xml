@@ -50,6 +50,7 @@
     <string name="set_button_style">버튼 모양</string>
     <string name="style_bar">가장자리 막대</string>
     <string name="style_round">둥근 버튼</string>
+    <string name="set_bar_fading">안쪽으로 흐려짐</string>
     <string name="set_round_size">버튼 크기</string>
     <string name="size_smaller">작게</string>
     <string name="size_larger">크게</string>

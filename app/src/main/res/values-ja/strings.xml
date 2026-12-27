@@ -50,6 +50,7 @@
     <string name="set_button_style">ボタンの形</string>
     <string name="style_bar">縁に沿うバー</string>
     <string name="style_round">丸いボタン</string>
+    <string name="set_bar_fading">内側へぼかす</string>
     <string name="set_round_size">ボタンのサイズ</string>
     <string name="size_smaller">小さく</string>
     <string name="size_larger">大きく</string>

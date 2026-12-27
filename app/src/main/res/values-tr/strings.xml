@@ -50,6 +50,7 @@
     <string name="set_button_style">Düğme stili</string>
     <string name="style_bar">Kenarda çubuk</string>
     <string name="style_round">Yuvarlak düğmeler</string>
+    <string name="set_bar_fading">İçe doğru solma</string>
     <string name="set_round_size">Düğme boyutu</string>
     <string name="size_smaller">Daha küçük</string>
     <string name="size_larger">Daha büyük</string>

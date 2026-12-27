@@ -50,6 +50,7 @@
     <string name="set_button_style">Stile pulsanti</string>
     <string name="style_bar">Barra sul bordo</string>
     <string name="style_round">Pulsanti rotondi</string>
+    <string name="set_bar_fading">Sfuma verso l’interno</string>
     <string name="set_round_size">Dimensione pulsanti</string>
     <string name="size_smaller">Più piccola</string>
     <string name="size_larger">Più grande</string>

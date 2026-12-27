@@ -50,6 +50,7 @@
     <string name="set_button_style">Knappstil</string>
     <string name="style_bar">Fält längs kanten</string>
     <string name="style_round">Runda knappar</string>
+    <string name="set_bar_fading">Tona ut inåt</string>
     <string name="set_round_size">Knappstorlek</string>
     <string name="size_smaller">Mindre</string>
     <string name="size_larger">Större</string>

@@ -613,6 +613,31 @@
       "steps": []
     },
     {
+      "name": "button style bar fading",
+      "group": "settings",
+      "route": "settings/page/STYLE",
+      "extras": "--ez barFading true",
+      "expect": "^Fade inwards$",
+      "steps": [
+        [
+          "swipe",
+          0.5,
+          0.6,
+          0.5,
+          0.2,
+          1500
+        ],
+        [
+          "swipe",
+          0.5,
+          0.6,
+          0.5,
+          0.2,
+          1500
+        ]
+      ]
+    },
+    {
       "name": "button style round",
       "group": "settings",
       "route": "settings/page/STYLE",
@@ -1045,6 +1070,35 @@
       "group": "study",
       "deck": "Physics",
       "extras": "--ez roundButtons true --ei transparency 50",
+      "expect": "^Good, ",
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ]
+      ]
+    },
+    {
+      "name": "answer bar fading",
+      "group": "study",
+      "deck": "Physics",
+      "extras": "--ez barFading true",
+      "expect": "^Good, ",
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ]
+      ]
+    },
+    {
+      "name": "answer short bar fading",
+      "group": "study",
+      "deck": "Capitals",
+      "hints_seen": true,
+      "extras": "--ez barFading true",
       "expect": "^Good, ",
       "steps": [
         [

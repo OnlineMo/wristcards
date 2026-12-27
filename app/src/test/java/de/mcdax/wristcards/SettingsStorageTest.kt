@@ -18,7 +18,7 @@ class SettingsStorageTest {
         for (style in GradeStyle.entries) {
             val s = AppSettings(
                 gradeStyle = style, gradeBarHeight = 27, gradeTapExtra = 3, roundButtonSize = 51, roundButtonDistance = 17, roundButtonTapExtra = 9,
-                gradeBarTransparency = 35, roundButtonTransparency = 60,
+                gradeBarTransparency = 35, roundButtonTransparency = 60, gradeBarFading = true,
             )
             assertEquals(s, MapPreferences().also { writeSettings(it, s) }.let(::readSettings))
         }
