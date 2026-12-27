@@ -1934,6 +1934,10 @@ def orientation_auto_rotate():
 
 SDK = int(sh("getprop ro.build.version.sdk").strip())
 sh("cmd wifi set-wifi-enabled enabled >/dev/null 2>&1; cmd wifi connect-network AndroidWifi open >/dev/null 2>&1; true")
+# Keep the screen on: on the charger a watch goes to its charging screen, which lies over the app and takes the taps.
+sh("svc power stayon true; input keyevent WAKEUP")
+# Gboard may ask for the contacts the first time it opens, and its dialog would cover the form being filled in.
+sh("pm grant com.google.android.inputmethod.latin android.permission.READ_CONTACTS >/dev/null 2>&1; true")
 print("Android", sh("getprop ro.build.version.release").strip(), "| server", ENDPOINT, flush=True)
 step("upload demo collection to the server", upload_demo)
 step("first start downloads the collection", first_sync)
