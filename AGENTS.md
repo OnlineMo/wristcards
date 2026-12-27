@@ -34,7 +34,7 @@ The emulator tests and screenshots run on GitHub only. Do not try to run `ci/*.p
   The emulator tests (Wear OS 7, 5, 4, 3, Android 11 without Wear OS, round display) run only on request: a comment
   `/test` runs all of them and is the quality gate – only that run sets `tests` to success, and merging requires it.
   `/test wear-os-7` (one or more of `wear-os-7`, `wear-os-5`, `wear-os-4`, `wear-os-3`, `android-11-watch`,
-  `round-display`) is a quick partial check in between and never sets success; it, a new push or reopening the pull
+  `round-192`, `round-192-large-font`, `round-227`) is a quick partial check in between and never sets success; it, a new push or reopening the pull
   request sets `tests` back to pending, so run the full `/test` last. A push that
   only changes docs gets the status right away.
 - A comment `/screens` produces before/after collages on three round watch sizes, a square Wear OS watch and an

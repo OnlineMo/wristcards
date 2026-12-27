@@ -163,15 +163,17 @@ jobs:
           # android-11-watch: Android 11 without Wear OS, like the OPPO watch from #39/#41: a plain image on the same
           # square 454 x 454 display at 320 dpi (the Wear profile also leaves out the navigation bar, as on that watch);
           # it has a status bar and a lock screen; back is only the back key.
-          # round-display: every list scrolled through on three watch sizes, nothing may lie outside the round
-          # display (ci/round_test.py); own runner, so it runs in parallel to the others.
+          # round-*: every list scrolled through on one watch size, nothing may lie outside the round display
+          # (ci/round_test.py); one runner per size. "round" is the name in DISPLAYS there: a new size needs a job here.
           all='[
             {"name": "wear-os-7", "api": "37.0", "tag": "android-wear-signed"},
             {"name": "wear-os-5", "api": "34", "tag": "android-wear"},
             {"name": "wear-os-4", "api": "33", "tag": "android-wear"},
             {"name": "wear-os-3", "api": "30", "tag": "android-wear", "arch": "x86"},
             {"name": "android-11-watch", "api": "30", "tag": "default"},
-            {"name": "round-display", "api": "37.0", "tag": "android-wear-signed", "round": true}
+            {"name": "round-192", "api": "37.0", "tag": "android-wear-signed", "round": "192 dp"},
+            {"name": "round-192-large-font", "api": "37.0", "tag": "android-wear-signed", "round": "192 dp, 130 % font"},
+            {"name": "round-227", "api": "37.0", "tag": "android-wear-signed", "round": "227 dp"}
           ]'
           partial=false
           case "$EVENT" in
@@ -536,6 +538,8 @@ jobs:
       - name: Round display test
         if: ${{ matrix.round }}
         shell: bash
+        env:
+          ROUND_DISPLAY: ${{ matrix.round }}
         run: /tmp/anki/bin/python -u ci/round_test.py emulator-5554 /tmp/apk/app-debug.apk /tmp/demo/collection.anki2 round-fail | tee round-test.log
       - name: Collect logs
         if: always()
