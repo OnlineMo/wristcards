@@ -21,7 +21,7 @@ jobs:
       matrix:
         include:
           - name: control
-            ref: v1.1.2
+            ref: 230d0561c10b7ae278f9f1cc6f0cf79a8e8c9ce1
           - name: candidate
             ref: ${{ github.sha }}
     steps:
