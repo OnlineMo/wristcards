@@ -1,0 +1,114 @@
+name: Baseline profile test APKs
+
+# Builds two release APKs (R8, same app code, separate package de.mcdax.wristcards.test) for an A/B test on a real
+# watch: control = v1.1.2 baseline profile, candidate = the pushed branch's baseline profile. The separate package id
+# lets both be installed next to an official release without touching its data.
+on:
+  push:
+    branches:
+      - fix/baseline-profile-all
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: control
+            ref: v1.1.2
+          - name: candidate
+            ref: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platforms;android-37.1 build-tools;37.0.0'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Prepare the test package (separate package id, demo collection seed)
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          gradle = Path('app/build.gradle.kts')
+          source = gradle.read_text(encoding='utf-8')
+          marker = '        release {\n'
+          if source.count(marker) != 1:
+              raise SystemExit('Expected one release build type')
+          source = source.replace(marker, marker + '            applicationIdSuffix = ".test"\n', 1)
+          gradle.write_text(source, encoding='utf-8')
+
+          activity = Path('app/src/main/java/de/mcdax/wristcards/MainActivity.kt')
+          source = activity.read_text(encoding='utf-8')
+          marker = '        super.onCreate(savedInstanceState)\n'
+          if source.count(marker) != 1:
+              raise SystemExit('Expected one super.onCreate call')
+          source = source.replace(marker, marker + '        TestSeed.seed(applicationContext)\n', 1)
+          activity.write_text(source, encoding='utf-8')
+
+          Path('app/src/main/java/de/mcdax/wristcards/TestSeed.kt').write_text('''package de.mcdax.wristcards
+
+          import android.content.Context
+          import java.io.File
+
+          /** CI-only test hook, not part of the app: seeds a demo collection without run-as (release is not debuggable). */
+          internal object TestSeed {
+              fun seed(context: Context) {
+                  val collection = File(context.filesDir, "collection.anki2")
+                  val source = File("/data/local/tmp/wc-test-collection.anki2")
+                  if (!collection.exists() && source.isFile) {
+                      source.copyTo(collection)
+                      val media = File("/data/local/tmp/wc-test-collection.media")
+                      if (media.isDirectory) media.copyRecursively(File(context.filesDir, "collection.media"), overwrite = true)
+                  }
+                  val auth = context.getSharedPreferences("sync_auth", Context.MODE_PRIVATE)
+                  if (!auth.contains("hkey")) {
+                      auth.edit().putString("hkey", "test").putString("user", "test").putString("endpoint", "http://127.0.0.1:1/").commit()
+                  }
+                  val settings = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+                  if (!settings.contains("syncOnOpen")) {
+                      settings.edit()
+                          .putBoolean("syncOnOpen", false)
+                          .putBoolean("syncOnDeckExit", false)
+                          .putBoolean("backgroundSync", false)
+                          .putBoolean("cellularSync", false)
+                          .commit()
+                  }
+                  TipStore.get(context).skipAll()
+              }
+          }
+          ''', encoding='utf-8')
+          PY
+      - name: Build release APKs for armeabi-v7a and arm64-v8a
+        run: ./gradlew --console=plain assembleRelease -PabiSplits
+      - name: Check the baseline profile in the release APKs
+        run: |
+          python3 ci/profile_check.py app/build/outputs/apk/release/app-armeabi-v7a-release.apk app/build/outputs/apk/release/app-arm64-v8a-release.apk
+      - name: Prepare the downloadable artifacts
+        run: |
+          mkdir -p ci-apk
+          cp app/build/outputs/apk/release/app-armeabi-v7a-release.apk ci-apk/wristcards-test-${{ matrix.name }}-armeabi-v7a.apk
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging ci-apk/wristcards-test-${{ matrix.name }}-armeabi-v7a.apk > ci-apk/badging-${{ matrix.name }}.txt
+          grep -F "package: name='de.mcdax.wristcards.test'" ci-apk/badging-${{ matrix.name }}.txt
+          grep -F "native-code: 'armeabi-v7a'" ci-apk/badging-${{ matrix.name }}.txt
+          cp app/build/outputs/mapping/release/mapping.txt ci-apk/mapping-${{ matrix.name }}.txt
+          (cd ci-apk && sha256sum wristcards-test-${{ matrix.name }}-armeabi-v7a.apk > wristcards-test-${{ matrix.name }}-armeabi-v7a.apk.sha256)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wristcards-test-${{ matrix.name }}
+          path: ci-apk/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
