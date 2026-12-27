@@ -78,6 +78,9 @@ internal const val GRADE_NODE_DEPTH = 48f
  */
 internal const val GRADE_CONTENT_REACH = 0.985f
 
+/** Radius of the two rounded corners at the inner ends of the arc, as a fraction of the bar's height. */
+internal const val GRADE_CORNER = 1 / 3f
+
 /** Free room between a label and the edges of its segment, in dp. */
 private const val LABEL_PADDING = 1.5f
 
@@ -201,6 +204,12 @@ internal class GradeBarGeometry(
     private val contentOuter = radius * GRADE_CONTENT_REACH
     private val depth = thickness + tapExtra
 
+    // The rounded corners of a round display's bar: circles that touch the inner arc and an end of the bar. Each one's
+    // centre is cornerRadius away from the display's centre, cornerTurn degrees before the end.
+    private val corner = thickness * GRADE_CORNER
+    private val cornerRadius = inner + corner
+    private val cornerTurn = asin(corner / cornerRadius) * 180 / PI.toFloat()
+
     /** Depth of [nodeBounds]: its middle still lies in the bar as drawn, however thin that is. */
     private val nodeDepth = minOf(maxOf(thickness, minNodeDepth), thickness * 1.9f)
 
@@ -237,8 +246,23 @@ internal class GradeBarGeometry(
 
     private fun angle(dx: Float, dy: Float) = atan2(dx, dy) * 180 / PI.toFloat()
 
-    override fun drawnAt(x: Float, y: Float): Boolean =
-        if (round) hypot(x - cx, y - cy) >= inner && abs(angle(x - cx, y - cy)) <= GRADE_ARC_HALF else y >= height - thickness
+    override fun drawnAt(x: Float, y: Float): Boolean {
+        if (!round) return y >= height - thickness
+        val dx = x - cx
+        val dy = y - cy
+        return hypot(dx, dy) >= inner && abs(angle(dx, dy)) <= GRADE_ARC_HALF && !inCutCorner(dx, dy, 0f)
+    }
+
+    /** Whether a point at ([dx], [dy]) from the display's centre is cut off by a rounded corner or less than [padding] from it. */
+    private fun inCutCorner(dx: Float, dy: Float, padding: Float): Boolean {
+        // Both corners are alike: seen from the right one.
+        val beforeEnd = (GRADE_ARC_HALF - angle(abs(dx), dy)) * PI.toFloat() / 180
+        val r = hypot(dx, dy)
+        val centreAlongEnd = cornerRadius * cos(cornerTurn * PI.toFloat() / 180)
+        if (beforeEnd * 180 / PI.toFloat() >= cornerTurn || r * cos(beforeEnd) >= centreAlongEnd) return false
+        val centre = polar(GRADE_ARC_HALF - cornerTurn, cornerRadius)
+        return hypot(cx + abs(dx) - centre.x, cy + dy - centre.y) > corner - padding
+    }
 
     override fun centre(index: Int): Offset =
         if (round) polar((startAngle(index) + endAngle(index)) / 2, (inner + contentOuter) / 2)
@@ -274,14 +298,15 @@ internal class GradeBarGeometry(
             val dy = corner.y - cy
             hypot(dx, dy) <= contentOuter - padding &&
                 dx * cos(start) - dy * sin(start) >= padding &&
-                dy * sin(end) - dx * cos(end) >= padding
+                dy * sin(end) - dx * cos(end) >= padding &&
+                !inCutCorner(dx, dy, padding)
         }
     }
 
     override fun path(index: Int): Path = Path().apply {
         if (round) {
             arc(outer, startAngle(index), endAngle(index))
-            arc(inner, endAngle(index), startAngle(index))
+            innerEdge(index)
             close()
         } else {
             addRect(Rect(index * width / count, height - thickness, (index + 1) * width / count, height))
@@ -306,10 +331,24 @@ internal class GradeBarGeometry(
         val rim = contentOuter - inset
         arc(near, if (first) beyond(start, near) else start, if (last) beyond(end, near) else end)
         if (last) arc(rim, beyond(end, rim), end)
-        arc(inner, end, start)
+        innerEdge(index)
         if (first) arc(rim, start, beyond(start, rim))
         close()
     }
+
+    /** Adds the inner edge of button [index] from its right to its left side, with the rounded corners at the bar's ends. */
+    private fun Path.innerEdge(index: Int) {
+        val first = index == 0
+        val last = index == count - 1
+        // Compose angles, see arc(): a corner starts at the end of the bar or at the inner arc, and turns left either way.
+        if (last) corner(GRADE_ARC_HALF - cornerTurn, from = -GRADE_ARC_HALF)
+        arc(inner, if (last) GRADE_ARC_HALF - cornerTurn else endAngle(index), if (first) cornerTurn - GRADE_ARC_HALF else startAngle(index))
+        if (first) corner(cornerTurn - GRADE_ARC_HALF, from = GRADE_ARC_HALF - cornerTurn - 90)
+    }
+
+    /** Adds the rounded corner whose centre is at [angle], beginning at the Compose angle [from]. */
+    private fun Path.corner(angle: Float, from: Float) =
+        arcTo(Rect(polar(angle, cornerRadius), corner), from, cornerTurn - 90, forceMoveTo = false)
 
     /** Adds the arc at radius [r] from angle [from] to [to], joined to what the path has so far by a straight line. */
     private fun Path.arc(r: Float, from: Float, to: Float) =
@@ -468,15 +507,15 @@ internal fun GradeBar(
     // Without words and without times a symbol remains, so the button isn't empty.
     val labels = buttons.map { grade ->
         val interval = intervals.getOrElse(grade.ordinal) { "" }
-        val hue = hues[grade.ordinal]
+        val color = labelColor(hues[grade.ordinal])
         when {
             showLabels && showIntervals -> listOf(
-                LabelLine(names[grade.ordinal], style.copy(color = hue, fontSize = 13.sp, fontWeight = FontWeight.Bold)),
-                LabelLine(interval, style.copy(color = hue.copy(alpha = 0.8f), fontSize = 11.sp, fontWeight = FontWeight.Normal)),
+                LabelLine(names[grade.ordinal], style.copy(color = color, fontSize = 13.sp, fontWeight = FontWeight.Bold)),
+                LabelLine(interval, style.copy(color = color, fontSize = 11.sp, fontWeight = FontWeight.Normal)),
             )
-            showLabels -> listOf(LabelLine(names[grade.ordinal], style.copy(color = hue, fontSize = 14.sp, fontWeight = FontWeight.Bold)))
-            showIntervals -> listOf(LabelLine(interval, style.copy(color = hue, fontSize = 14.sp, fontWeight = FontWeight.Bold)))
-            else -> listOf(LabelLine(SYMBOLS[grade.ordinal], style.copy(color = hue, fontSize = 17.sp, fontWeight = FontWeight.Bold)))
+            showLabels -> listOf(LabelLine(names[grade.ordinal], style.copy(color = color, fontSize = 14.sp, fontWeight = FontWeight.Bold)))
+            showIntervals -> listOf(LabelLine(interval, style.copy(color = color, fontSize = 14.sp, fontWeight = FontWeight.Bold)))
+            else -> listOf(LabelLine(SYMBOLS[grade.ordinal], style.copy(color = color, fontSize = 17.sp, fontWeight = FontWeight.Bold)))
         }
     }
     val measurer = rememberTextMeasurer(cacheSize = 32)

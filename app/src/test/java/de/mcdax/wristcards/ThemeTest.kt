@@ -1,7 +1,9 @@
 package de.mcdax.wristcards
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.w3c.dom.Element
 import java.io.File
@@ -50,6 +52,18 @@ class ThemeTest {
             assertEquals(hue.red * TONAL_ALPHA, tonal.red, 0.01f)
             assertEquals(hue.green * TONAL_ALPHA, tonal.green, 0.01f)
             assertEquals(hue.blue * TONAL_ALPHA, tonal.blue, 0.01f)
+        }
+    }
+
+    // 4.5:1 is the WCAG minimum for small text; the intervals are the smallest words on the buttons.
+    @Test fun `the words on the rating buttons are calmer than their hue and easy to read`() {
+        fun spread(color: Color) = maxOf(color.red, color.green, color.blue) - minOf(color.red, color.green, color.blue)
+        for (c in themeVariants) for (hue in listOf(c.again, c.hard, c.good, c.easy)) {
+            val label = labelColor(hue)
+            assertEquals(1f, label.alpha, 0.001f)
+            assertEquals(spread(hue) * LABEL_SATURATION, spread(label), 0.01f)
+            val contrast = (label.luminance() + 0.05f) / (tonalContainer(hue, c.background).luminance() + 0.05f)
+            assertTrue("$hue: $contrast", contrast >= 4.5f)
         }
     }
 }
