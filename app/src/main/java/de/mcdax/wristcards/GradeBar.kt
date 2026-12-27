@@ -93,14 +93,8 @@ internal const val GRADE_CONTENT_REACH = 0.985f
 /** Radius of the two rounded corners at the inner ends of the arc, as a fraction of the bar's height. */
 internal const val GRADE_CORNER = 1 / 3f
 
-/** How far in from its inner edge a fading bar reaches its full colour, as a fraction of its height. */
-private const val GRADE_FADE_DEPTH = 0.8f
-
-/** The same from the ends of the arc on a round display, in dp. */
-private const val GRADE_FADE_END = 23f
-
-/** How much sooner than its colour the background of a fading bar is opaque: it covers the card's text behind the words. */
-private const val GRADE_FADE_COVER = 0.25f
+/** How far from the ends of the arc a bar that fades over its whole height reaches its full colour, in dp. */
+private const val GRADE_FADE_END = 29f
 
 /** Free room between a label and the edges of its segment, in dp. */
 private const val LABEL_PADDING = 1.5f
@@ -154,8 +148,8 @@ internal abstract class GradeGeometry {
     /** Outline of button [index]. */
     abstract fun path(index: Int): Path
 
-    /** How opaque a fading bar is, for the background behind it and for its colour; empty if it is opaque throughout. */
-    open fun fades(): List<Brush> = emptyList()
+    /** How opaque the colour of a fading bar is; null if it is opaque throughout. */
+    open fun colorFade(): Brush? = null
 
     /** Outline of the room that takes taps for button [index] as well ([hit]), [inset] inside the display; empty if there is none. */
     abstract fun tapExtraPath(index: Int, inset: Float): Path
@@ -188,12 +182,12 @@ internal abstract class GradeGeometry {
  * With [fading] the colour runs out towards the card instead of ending at an edge; the buttons are where they were.
  */
 internal data class GradeBarSpec(
-    override val count: Int, val height: Int, override val round: Boolean, val tapExtra: Int = 0, val fading: Boolean = false,
+    override val count: Int, val height: Int, override val round: Boolean, val tapExtra: Int = 0, val fadePercent: Int = 0,
 ) : GradeSpec {
     override fun geometry(density: Density, width: Float, height: Float) = with(density) {
         GradeBarGeometry(
             width, height, round, count, thickness = this@GradeBarSpec.height.dp.toPx(), tapExtra = tapExtra.dp.toPx(),
-            minNodeDepth = GRADE_NODE_DEPTH.dp.toPx(), fadeEnd = if (fading) GRADE_FADE_END.dp.toPx() else 0f,
+            minNodeDepth = GRADE_NODE_DEPTH.dp.toPx(), fadeShare = fadePercent / 100f, fadeEnd = GRADE_FADE_END.dp.toPx(),
         )
     }
 
@@ -221,7 +215,7 @@ internal class GradeBarGeometry(
     private val tapExtra: Float,
     minNodeDepth: Float,
     /** How far from the arc's ends the colour is full; 0 = the bar has one colour all over. */
-    private val fadeEnd: Float = 0f,
+    private val fadeShare: Float = 0f, private val fadeEnd: Float = 0f,
 ) : GradeGeometry() {
     private val radius = minOf(width, height) / 2
     private val cx = width / 2
@@ -340,11 +334,10 @@ internal class GradeBarGeometry(
         }
     }
 
-    override fun fades(): List<Brush> = if (fadeEnd <= 0) emptyList() else listOf(fade(GRADE_FADE_COVER), fade(1f))
-
-    /** Clear at the inner edge and at the arc's ends; [reach] stretches the way from there to opaque. */
-    private fun fade(reach: Float): Brush {
-        val depth = thickness * GRADE_FADE_DEPTH * reach
+    /** Clear at the inner edge and at the arc's ends, so that the card shows through there. */
+    override fun colorFade(): Brush? {
+        if (fadeShare <= 0) return null
+        val depth = thickness * fadeShare
         val colors = FADE_SHARES.map { Color.Black.copy(alpha = it) }
         if (!round) {
             val edge = height - thickness
@@ -356,7 +349,7 @@ internal class GradeBarGeometry(
         return ShaderBrush(
             listOf(-1f, 1f).fold(inwards) { shader, side ->
                 val end = polar(side * GRADE_ARC_HALF, outer)
-                val along = polar(side * (GRADE_ARC_HALF - 90), fadeEnd * reach) - Offset(cx, cy)
+                val along = polar(side * (GRADE_ARC_HALF - 90), fadeEnd * fadeShare) - Offset(cx, cy)
                 ComposeShader(shader, LinearGradientShader(end, end + along, colors), PorterDuff.Mode.DST_IN)
             },
         )
@@ -408,23 +401,23 @@ internal class GradeBarGeometry(
 private const val LABEL_MIN_SCALE = 0.2f
 
 /**
- * The fades of a bar as images, made once per size and tinted when drawn. As shaders they would multiply three gradients
+ * The fade of a bar as an image, made once per size and tinted when drawn. As a shader it would multiply three gradients
  * for every pixel in each frame, which crashed the graphics of the Wear OS 4 and 5 emulators.
  */
-private class FadeMasks {
+private class FadeMask {
     private var size = Size.Unspecified
-    private var masks = emptyList<Brush>()
+    private var mask: Brush? = null
 
-    fun masks(bar: GradeGeometry, size: Size): List<Brush> {
+    fun mask(bar: GradeGeometry, size: Size): Brush? {
         if (size != this.size) {
             this.size = size
-            masks = bar.fades().map { fade ->
+            mask = bar.colorFade()?.let { fade ->
                 val image = ImageBitmap(ceil(size.width).toInt(), ceil(size.height).toInt(), ImageBitmapConfig.Alpha8)
                 Canvas(image).drawRect(size.toRect(), Paint().also { fade.applyTo(size, it, 1f) })
                 ShaderBrush(ImageShader(image))
             }
         }
-        return masks
+        return mask
     }
 }
 
@@ -460,7 +453,7 @@ internal fun gradeDisplay() = LocalConfiguration.current.let { GradeDisplay(it.s
 
 /** The rating buttons for these settings on [display], in the chosen style. */
 internal fun AppSettings.gradeSpec(display: GradeDisplay): GradeSpec = when (gradeStyle) {
-    GradeStyle.BAR -> GradeBarSpec(gradeButtons.size, gradeBarHeight, display.round, gradeTapExtra, gradeBarFading)
+    GradeStyle.BAR -> GradeBarSpec(gradeButtons.size, gradeBarHeight, display.round, gradeTapExtra, gradeBarFade)
     GradeStyle.ROUND -> fittedRoundButtons(display)
 }
 
@@ -481,10 +474,12 @@ internal fun gradeBarFade(spec: GradeSpec): GradeFade = gradeDisplay().let { spe
 
 /**
  * Lets the card's text fade out towards the buttons, across the bottom of the display. With [transparency] in percent it
- * fades less by as much, or nothing would be left to show through the buttons.
+ * fades less by as much, or nothing would be left to show through the buttons. Behind a bar that fades inwards the text
+ * stays as it is: the card is meant to be seen there.
  */
 @Composable
 internal fun GradeFadeOut(spec: GradeSpec, transparency: Int, modifier: Modifier = Modifier) {
+    if (spec is GradeBarSpec && spec.fadePercent > 0) return
     val fade = gradeBarFade(spec)
     val background = LocalAnkiColors.current.background
     val opacity = 1f - transparency / 100f
@@ -553,7 +548,7 @@ internal fun Modifier.gradeBarTaps(spec: GradeSpec, enabled: Boolean, pressed: M
  * [intervals] are in Anki's order (index = [Grade.ordinal]). [onRate] null: a preview. [showTapExtra] also draws the
  * otherwise invisible room around the buttons that takes taps (for its setting). [transparency] in percent fades the
  * buttons and their words alike, down to invisible; taps and screen readers still find them. The words then have an
- * outline against the card's text behind them.
+ * outline against the card's text behind them, as on a bar that fades inwards.
  */
 @Composable
 internal fun GradeBar(
@@ -569,7 +564,7 @@ internal fun GradeBar(
     onRate: ((Grade) -> Unit)? = null,
 ) {
     if (buttons.isEmpty()) return
-    val fades = remember(spec, LocalDensity.current) { FadeMasks() }
+    val fade = remember(spec, LocalDensity.current) { FadeMask() }
     val c = LocalAnkiColors.current
     val scheme = MaterialTheme.colorScheme
     // "Again" is Material's error role; Hard, Good and Easy have no Material role and keep Anki's colours. The
@@ -623,7 +618,7 @@ internal fun GradeBar(
             val bar = gradeBarGeometry(spec, size.width, size.height)
             val paths = buttons.indices.map(bar::path)
             // Disabled only for a moment while a rating is saved; dimming the words too would flicker.
-            val masks = fades.masks(bar, size)
+            val mask = fade.mask(bar, size)
             val colors = buttons.map {
                 if (enabled) containers[it.ordinal] else tonalContainer(hues[it.ordinal], scheme.background, TONAL_DISABLED_ALPHA)
             }
@@ -644,7 +639,9 @@ internal fun GradeBar(
             }
             // One layer for areas and words, so that both fade alike.
             val layer = if (transparency > 0) Paint().apply { alpha = 1f - transparency / 100f } else null
-            val halo = if (transparency > 0) Stroke(4.dp.toPx(), join = StrokeJoin.Round) else null
+            val halo = if (transparency > 0 || mask != null) Stroke(4.dp.toPx(), join = StrokeJoin.Round) else null
+            // In the button's own colour on a fading bar, where the background's would stand out as a dark patch.
+            val haloColors = labels.flatMapIndexed { i, lines -> lines.map { if (mask != null) colors[i] else scheme.background } }
             onDrawBehind {
                 extraPaths.forEachIndexed { i, path ->
                     val hue = hues[buttons[i].ordinal]
@@ -654,12 +651,11 @@ internal fun GradeBar(
                 drawIntoCanvas { canvas ->
                     if (layer != null) canvas.saveLayer(size.toRect(), layer)
                     paths.forEachIndexed { i, path ->
-                        if (masks.isEmpty()) drawPath(path, colors[i])
-                        masks.zip(listOf(scheme.background, colors[i])) { mask, color -> drawPath(path, mask, colorFilter = ColorFilter.tint(color)) }
+                        if (mask == null) drawPath(path, colors[i]) else drawPath(path, mask, colorFilter = ColorFilter.tint(colors[i]))
                         if (pressed.value == i && layer == null) drawPath(path, hues[buttons[i].ordinal].copy(alpha = 0.2f))
                     }
                     // All outlines first, so that none of them cuts into a neighbouring line.
-                    if (halo != null) texts.forEach { (layout, topLeft) -> drawText(layout, scheme.background, topLeft, drawStyle = halo) }
+                    if (halo != null) texts.forEachIndexed { k, (layout, topLeft) -> drawText(layout, haloColors[k], topLeft, drawStyle = halo) }
                     // Fill has to be named: a layout keeps the style it was last drawn with.
                     texts.forEach { (layout, topLeft) -> drawText(layout, topLeft = topLeft, drawStyle = Fill) }
                     if (layer != null) canvas.restore()

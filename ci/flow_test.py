@@ -1211,18 +1211,26 @@ def round_button_settings():
     try:
         set_settings('<int name="gradeBarHeight" value="30" />', note_seconds=5)
         open_settings(r"^Rating$")
+        # The fade belongs to the bar: its page goes with it, and the value stays.
+        tap(scroll_to(r"^Fade inwards$"))
+        wait_for(r"^0%$")
+        for value in (10, 20):
+            tap(wait_for(r"^Larger$", desc=True))
+            wait_for(f"^{value}%$")
+        expect_stored('name="gradeBarFade" value="20"')
+        sh("input keyevent BACK")
+        wait_for(r"^Fade inwards$")
+        # Button style is further up, and scroll_to looks for a hidden row further down only.
+        open_settings(r"^Rating$")
         tap(scroll_to(r"^Button style$"))
         bar = wait_for(r"^Good, ")
-        # The fade belongs to the bar: its switch goes with it, and is still on afterwards.
-        tap(scroll_to(r"^Fade inwards$", band=above_buttons))
-        expect_stored('name="gradeBarFading" value="true"')
         tap(scroll_to(r"^Round buttons$", band=above_buttons))
         expect_stored(ROUND_STYLE)
-        absent(r"^Fade inwards$", seconds=1)
-        expect_stored('name="gradeBarFading" value="true"')
+        expect_stored('name="gradeBarFade" value="20"')
         if wait_for(r"^Good, ")[2] == bar[2]:
             raise Failure(f"the buttons did not change with their style; Good is still at {bar[2]}")
         sh("input keyevent BACK")
+        absent(r"^Fade inwards$", seconds=1)
         for row, unit, first, less, more, key in (
                 (r"^Button size$", "", 40, "Smaller", "Larger", "roundButtonSize"),
                 (r"^Distance to edge$", "", 4, "Smaller", "Larger", "roundButtonDistance"),

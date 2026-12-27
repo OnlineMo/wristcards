@@ -115,7 +115,7 @@ internal val GradeStyle.label: Int
         GradeStyle.ROUND -> R.string.style_round
     }
 
-/** Bar or round buttons, and whether the bar's colour fades. Unlike other choices the page stays open: the buttons below change at once. */
+/** Bar or round buttons. Unlike other choices the page stays open: the buttons below change at once. */
 @Composable
 internal fun GradeStyleScreen() {
     val context = LocalContext.current
@@ -131,16 +131,6 @@ internal fun GradeStyleScreen() {
                 modifier = itemModifier().fillMaxWidth(),
                 transformation = itemTransformation(),
                 label = { Text(stringResource(style.label)) },
-            )
-        }
-        if (s.gradeStyle == GradeStyle.BAR) item {
-            SwitchButton(
-                checked = s.gradeBarFading,
-                onCheckedChange = { on -> store.update { it.copy(gradeBarFading = on) } },
-                colors = switchColors(),
-                modifier = itemModifier().fillMaxWidth(),
-                transformation = itemTransformation(),
-                label = { Text(stringResource(R.string.set_bar_fading)) },
             )
         }
     }
@@ -193,6 +183,20 @@ internal fun GradeTapExtraScreen() = BarStepScreen(
     get = { s, _ -> s.gradeTapExtra },
     set = { s, v -> s.copy(gradeTapExtra = v) },
     showTapExtra = true,
+)
+
+/** How far the bar's colour runs out towards the card, with sample text behind it. */
+@Composable
+internal fun GradeBarFadeScreen() = BarStepScreen(
+    title = R.string.set_bar_fading,
+    value = R.string.transparency_value,
+    less = R.string.size_smaller,
+    more = R.string.size_larger,
+    range = { GRADE_BAR_FADES },
+    get = { s, _ -> s.gradeBarFade },
+    set = { s, v -> s.copy(gradeBarFade = v) },
+    stepSize = 10,
+    showSampleText = true,
 )
 
 /** Size of the round buttons, up to the largest at which the chosen buttons fit on this display. */
