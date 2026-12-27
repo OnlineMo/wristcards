@@ -147,6 +147,35 @@ class GradeBarTest {
         assertTrue(!bar.drawnAt(96f, end.y))
     }
 
+    @Test fun `the inner corners at both ends of the arc are rounded, the ones at the rim are not`() {
+        for (bar in bars().filter { it.round }) for (side in listOf(-1, 1)) {
+            val end = { fromEdge: Float, beforeEnd: Float ->
+                val r = bar.width / 2 - fromEdge
+                bar.at(side * (62f - Math.toDegrees(asin(beforeEnd / r.toDouble())).toFloat()), fromEdge)
+            }
+            fun drawn(p: Offset) = bar.drawnAt(p.x, p.y)
+            val corner = bar.thickness / 3
+            val name = "${bar.name} side=$side"
+            assertFalse(name, drawn(end(bar.thickness - 0.5f, 0.5f)))
+            // On the diagonal the rounding leaves out (1 - 1 / sqrt(2)) of its radius to each side, about 0.29.
+            assertFalse(name, drawn(end(bar.thickness - corner * 0.2f, corner * 0.2f)))
+            assertTrue(name, drawn(end(bar.thickness - corner * 0.45f, corner * 0.45f)))
+            // It ends one radius away along both edges.
+            assertTrue(name, drawn(end(bar.thickness - corner * 1.1f, 0.1f)))
+            assertTrue(name, drawn(end(bar.thickness - 0.1f, corner * 1.5f)))
+            assertTrue(name, drawn(end(0.5f, 0.5f)))
+            // Taps there still rate, once nothing on the card took them.
+            assertEquals(name, if (side < 0) 0 else bar.count - 1, bar.hit(end(bar.thickness - 0.5f, 0.5f)))
+        }
+    }
+
+    @Test fun `a label does not reach into a rounded corner`() {
+        val bar = bar(192f, 192f, true, 4, 46)
+        fun holds(fromEdge: Float) = bar.holds(3, Rect(bar.at(58f, fromEdge), 0.5f), 0f)
+        assertTrue(holds(20f))
+        assertFalse(holds(43f))
+    }
+
     @Test fun `the card beside and above the arc takes its own taps`() {
         for (bar in bars().filter { it.round }) {
             assertNull(bar.hit(bar.at(-63f, 10f)))
